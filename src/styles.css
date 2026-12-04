@@ -1,0 +1,346 @@
+/* Bloodhound's look: cool paper, ink and one blue. The coverage bar is the
+   one loud thing; everything around it stays quiet. Position in the bar
+   tells you the Bloc, so there are no thirteen colours to learn. */
+
+:root {
+  --paper: #f2f4f1;
+  --paper-raised: #e9edea;
+  --ink: #18242f;
+  --muted: #5e6b74;
+  --rule: #d5dbdb;
+  --slot-silent: #c3cccf;
+  --slot-one: #9dbccb;
+  --slot-many: #2c5f7c;
+  --focus: #2c5f7c;
+
+  --bar-width: 256px;
+  --slot-width: 16px;
+  --slot-gap: 3px;
+  --wires-gap: 9px;
+
+  font-family: "Schibsted Grotesk Variable", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--ink);
+  background: var(--paper);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #121a21;
+    --paper-raised: #1a242d;
+    --ink: #e6ecef;
+    --muted: #93a1ab;
+    --rule: #25313a;
+    --slot-silent: #34424c;
+    --slot-one: #3f6a80;
+    --slot-many: #9ccbe0;
+    --focus: #9ccbe0;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+}
+
+main {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 0 28px 40px;
+}
+
+h1,
+h3,
+p,
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+.meta {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* --- Header: title, status, and the Bloc codes above the bars ---------- */
+
+header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto var(--bar-width);
+  column-gap: 20px;
+  align-items: end;
+  padding: 26px 0 10px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+}
+
+h1 {
+  font-size: 26px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+.title .meta {
+  margin-top: 4px;
+}
+
+.update {
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--slot-silent);
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.update:hover:not(:disabled) {
+  background: var(--paper-raised);
+}
+
+.update:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.codes,
+.bar {
+  display: flex;
+  gap: var(--slot-gap);
+  align-items: center;
+  flex: none;
+}
+
+.codes span {
+  width: var(--slot-width);
+  font-size: 11px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.codes .wires {
+  margin-left: var(--wires-gap);
+}
+
+/* --- The coverage bar --------------------------------------------------- */
+
+.slot {
+  display: inline-block;
+  width: var(--slot-width);
+  height: 22px;
+  border-radius: 3px;
+  flex: none;
+}
+
+.slot.silent {
+  border: 1px solid var(--slot-silent);
+}
+
+.slot.one {
+  background: var(--slot-one);
+}
+
+.slot.many {
+  background: var(--slot-many);
+}
+
+.slot.wires {
+  height: var(--slot-width);
+  border-radius: 50%;
+  margin-left: var(--wires-gap);
+}
+
+/* --- The Story list ------------------------------------------------------ */
+
+.story {
+  border-bottom: 1px solid var(--rule);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--bar-width);
+  column-gap: 20px;
+  align-items: center;
+  width: 100%;
+  padding: 13px 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.row:hover .headline {
+  text-decoration: underline;
+  text-decoration-color: var(--slot-silent);
+  text-underline-offset: 3px;
+}
+
+.row:focus-visible,
+.update:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.text {
+  display: block;
+  min-width: 0;
+}
+
+.headline {
+  display: block;
+  font-size: 16.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+.row .meta {
+  display: block;
+  margin-top: 3px;
+}
+
+/* --- A Story's Articles, by Bloc ----------------------------------------- */
+
+.articles {
+  padding: 2px 0 18px;
+  max-width: 720px;
+}
+
+.articles section {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  column-gap: 16px;
+  padding: 8px 0;
+}
+
+.articles section + section {
+  border-top: 1px solid var(--rule);
+}
+
+.articles h3 {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--muted);
+  padding-top: 2px;
+}
+
+.voice + .voice {
+  margin-top: 10px;
+}
+
+.source {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.state {
+  margin-left: 8px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.voice li {
+  margin-top: 3px;
+  font-size: 14.5px;
+  line-height: 1.4;
+}
+
+.voice a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--slot-silent);
+  text-underline-offset: 3px;
+}
+
+.voice a:hover {
+  text-decoration-color: var(--ink);
+}
+
+.when,
+.carried {
+  margin-left: 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.carried {
+  display: block;
+  margin-left: 0;
+  white-space: normal;
+}
+
+/* --- Footer --------------------------------------------------------------- */
+
+footer {
+  padding-top: 14px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.legend .slot {
+  width: 12px;
+  height: 14px;
+  margin-left: 0;
+}
+
+.legend .slot.wires {
+  height: 12px;
+}
+
+.failing,
+.problem {
+  margin-top: 12px;
+}
+
+.problem {
+  padding-top: 40px;
+  color: var(--ink);
+}
+
+@media (max-width: 760px) {
+  :root {
+    --bar-width: 196px;
+    --slot-width: 12px;
+    --slot-gap: 2px;
+    --wires-gap: 8px;
+  }
+  .articles section {
+    grid-template-columns: 1fr;
+    row-gap: 4px;
+  }
+}

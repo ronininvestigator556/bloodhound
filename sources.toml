@@ -1,0 +1,278 @@
+# The Source list.
+#
+# Every Perspective judgment in Bloodhound lives in this file. It is written and
+# reviewed by a person, never by a model (docs/adr/0001). Adding a Source means
+# editing this file; there is no in-app way to add one.
+#
+# Per Source:
+#   id                short stable name used in the database; never change it once Articles exist
+#   name              as shown in the interface
+#   country, funder   the base facts; a Bloc is a grouping on top of them
+#   bloc              one of the Bloc ids below, or "wires" for a Wire
+#   state_affiliated  true when a government owns, funds or controls the Source
+#   feeds             news feeds only, English edition only; may be empty for a Wire
+#                     that publishes no feed and is seen only through Wire copy
+#   credits           (Wires only) the names other Sources use when crediting Wire copy
+#
+# Bloc ids, in the fixed order the coverage bar shows them:
+#   united-states, europe, russia, ukraine, china, israel, iran, qatar-backed,
+#   saudi-uae-backed, india, asia-pacific, rest-of-world
+
+# --- Wires ---------------------------------------------------------------
+# Reuters, AP and AFP publish no public feed. Reuters and AP are read through
+# Google News's per-site feed, which gives a headline and a link but no summary.
+# AFP is seen only as Wire copy that other Sources credit to it.
+
+[[source]]
+id = "reuters"
+name = "Reuters"
+country = "United Kingdom / Canada"
+funder = "Thomson Reuters, listed company"
+bloc = "wires"
+state_affiliated = false
+feeds = ["https://news.google.com/rss/search?q=site:reuters.com+when:1d&hl=en-US&gl=US&ceid=US:en"]
+credits = ["Reuters"]
+
+[[source]]
+id = "ap"
+name = "AP"
+country = "United States"
+funder = "Non-profit cooperative of US news organisations"
+bloc = "wires"
+state_affiliated = false
+feeds = ["https://news.google.com/rss/search?q=site:apnews.com+when:1d&hl=en-US&gl=US&ceid=US:en"]
+credits = ["Associated Press", "AP", "AP News"]
+
+[[source]]
+id = "afp"
+name = "AFP"
+country = "France"
+funder = "Subscriptions, with a large share from the French state"
+bloc = "wires"
+state_affiliated = false
+feeds = []
+credits = ["AFP", "Agence France-Presse", "Agence France Presse"]
+
+# --- United States -------------------------------------------------------
+
+[[source]]
+id = "nyt"
+name = "New York Times"
+country = "United States"
+funder = "New York Times Company, Sulzberger family control"
+bloc = "united-states"
+state_affiliated = false
+feeds = ["https://rss.nytimes.com/services/xml/rss/nyt/World.xml"]
+
+[[source]]
+id = "fox-news"
+name = "Fox News"
+country = "United States"
+funder = "Fox Corporation, Murdoch family"
+bloc = "united-states"
+state_affiliated = false
+feeds = ["https://moxie.foxnews.com/google-publisher/world.xml"]
+
+# --- Europe --------------------------------------------------------------
+
+[[source]]
+id = "bbc"
+name = "BBC News"
+country = "United Kingdom"
+funder = "Licence fee paid by households"
+bloc = "europe"
+state_affiliated = false
+feeds = ["https://feeds.bbci.co.uk/news/world/rss.xml"]
+
+[[source]]
+id = "guardian"
+name = "The Guardian"
+country = "United Kingdom"
+funder = "Scott Trust"
+bloc = "europe"
+state_affiliated = false
+feeds = ["https://www.theguardian.com/world/rss"]
+
+[[source]]
+id = "dw"
+name = "DW"
+country = "Germany"
+funder = "German federal budget"
+bloc = "europe"
+state_affiliated = true
+feeds = ["https://rss.dw.com/rdf/rss-en-all"]
+
+# --- Russia --------------------------------------------------------------
+
+[[source]]
+id = "tass"
+name = "TASS"
+country = "Russia"
+funder = "Russian government"
+bloc = "russia"
+state_affiliated = true
+feeds = ["https://tass.com/rss/v2.xml"]
+
+[[source]]
+id = "rt"
+name = "RT"
+country = "Russia"
+funder = "Russian government"
+bloc = "russia"
+state_affiliated = true
+feeds = ["https://www.rt.com/rss/news/"]
+
+# --- Ukraine -------------------------------------------------------------
+
+[[source]]
+id = "kyiv-independent"
+name = "Kyiv Independent"
+country = "Ukraine"
+funder = "Readers and grants"
+bloc = "ukraine"
+state_affiliated = false
+feeds = ["https://kyivindependent.com/news-archive/rss/"]
+
+# --- China ---------------------------------------------------------------
+# Xinhua, China Daily and Global Times have no usable English feed (checked
+# 2026-12-04). SCMP is Hong Kong-based; the owner placed it in this Bloc.
+
+[[source]]
+id = "cgtn"
+name = "CGTN"
+country = "China"
+funder = "Chinese state, China Media Group"
+bloc = "china"
+state_affiliated = true
+feeds = ["https://www.cgtn.com/subscribe/rss/section/world.xml"]
+
+[[source]]
+id = "scmp"
+name = "South China Morning Post"
+country = "Hong Kong"
+funder = "Alibaba Group"
+bloc = "china"
+state_affiliated = false
+feeds = ["https://www.scmp.com/rss/91/feed"]
+
+# --- Israel --------------------------------------------------------------
+
+[[source]]
+id = "times-of-israel"
+name = "Times of Israel"
+country = "Israel"
+funder = "Private owners"
+bloc = "israel"
+state_affiliated = false
+feeds = ["https://www.timesofisrael.com/feed/"]
+
+# --- Iran ----------------------------------------------------------------
+
+[[source]]
+id = "irna"
+name = "IRNA"
+country = "Iran"
+funder = "Iranian government"
+bloc = "iran"
+state_affiliated = true
+feeds = ["https://en.irna.ir/rss"]
+
+# --- Qatar-backed --------------------------------------------------------
+
+[[source]]
+id = "al-jazeera"
+name = "Al Jazeera English"
+country = "Qatar"
+funder = "Qatari government"
+bloc = "qatar-backed"
+state_affiliated = true
+feeds = ["https://www.aljazeera.com/xml/rss/all.xml"]
+
+# --- Saudi and UAE-backed ------------------------------------------------
+
+[[source]]
+id = "arab-news"
+name = "Arab News"
+country = "Saudi Arabia"
+funder = "SRMG, tied to the Saudi royal family"
+bloc = "saudi-uae-backed"
+state_affiliated = true
+feeds = ["https://www.arabnews.com/rss.xml"]
+
+[[source]]
+id = "the-national"
+name = "The National"
+country = "United Arab Emirates"
+funder = "IMI, owned by Sheikh Mansour"
+bloc = "saudi-uae-backed"
+state_affiliated = true
+feeds = ["https://www.thenationalnews.com/arc/outboundfeeds/rss/category/news/?outputType=xml"]
+
+# --- India ---------------------------------------------------------------
+
+[[source]]
+id = "the-hindu"
+name = "The Hindu"
+country = "India"
+funder = "Kasturi family"
+bloc = "india"
+state_affiliated = false
+feeds = ["https://www.thehindu.com/news/international/feeder/default.rss"]
+
+# --- Asia-Pacific --------------------------------------------------------
+
+[[source]]
+id = "japan-times"
+name = "Japan Times"
+country = "Japan"
+funder = "News2u Holdings, private"
+bloc = "asia-pacific"
+state_affiliated = false
+feeds = ["https://www.japantimes.co.jp/news/feed/"]
+
+[[source]]
+id = "yonhap"
+name = "Yonhap"
+country = "South Korea"
+funder = "Publicly funded news agency"
+bloc = "asia-pacific"
+state_affiliated = true
+feeds = ["https://en.yna.co.kr/RSS/news.xml"]
+
+[[source]]
+id = "abc-australia"
+name = "ABC News"
+country = "Australia"
+funder = "Australian federal budget"
+bloc = "asia-pacific"
+state_affiliated = true
+feeds = ["https://www.abc.net.au/news/feed/51120/rss.xml"]
+
+# --- Rest of world -------------------------------------------------------
+
+[[source]]
+id = "anadolu"
+name = "Anadolu"
+country = "Turkey"
+funder = "Turkish state"
+bloc = "rest-of-world"
+state_affiliated = true
+feeds = ["https://www.aa.com.tr/en/rss/default?cat=guncel"]
+
+[[source]]
+id = "dawn"
+name = "Dawn"
+country = "Pakistan"
+funder = "Haroon family"
+bloc = "rest-of-world"
+state_affiliated = false
+feeds = ["https://www.dawn.com/feeds/world"]
+
+[[source]]
+id = "mercopress"
+name = "MercoPress"
+country = "Uruguay"
+funder = "Private"
+bloc = "rest-of-world"
+state_affiliated = false
+feeds = ["https://en.mercopress.com/rss/"]

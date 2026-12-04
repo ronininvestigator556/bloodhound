@@ -1,0 +1,50 @@
+[package]
+name = "bloodhound"
+version = "0.1.0"
+description = "A personal desktop news reader that shows how different parts of the world cover the same event"
+license = "MIT"
+edition = "2024"
+
+[lib]
+# The `_lib` suffix keeps the library name distinct from the binary name,
+# which Windows needs (https://github.com/rust-lang/cargo/issues/8519).
+name = "bloodhound_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "1"
+anyhow = "1"
+regex = "1"
+html-escape = "0.2"
+futures = "0.3"
+tokio = { version = "1", features = ["time"] }
+# Both TLS libraries are built in: the bundled Rust one and the operating
+# system's. Each is refused by some sites the other reaches; see `feed.rs`.
+reqwest = { version = "0.13", features = ["native-tls", "gzip", "brotli", "deflate"] }
+feed-rs = "3"
+rusqlite = { version = "0.43", features = ["bundled"] }
+# The grouping model runs inside the app. `hf-hub` is left out on purpose:
+# the model ships in the bundle and nothing is downloaded at run time.
+fastembed = { version = "7", default-features = false, features = ["onnx", "ort-download-binaries-rustls-tls", "onig"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
+
+# Embedding and comparing a few hundred Articles is too slow to use in a
+# debug build without some optimisation.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2

@@ -1,0 +1,369 @@
+//! Taking fetched Articles in: store them, collapse Wire copy, and group
+//! them into Stories.
+
+use crate::embed::{Embedder, article_text};
+use crate::feed::FeedResult;
+use crate::grouping::{Grouper, OpenStory, Rules};
+use crate::sources::SourceList;
+use crate::store::{Store, StoredArticle};
+use crate::wire::{Collapser, Incoming, credited_wire};
+use anyhow::Result;
+use std::collections::{BTreeSet, HashMap};
+
+/// What one round of fetching brought in.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Intake {
+    pub new_articles: usize,
+    pub failed_feeds: usize,
+}
+
+/// Stores what the feeds returned and places every new Article.
+pub fn take_in(
+    store: &mut Store,
+    sources: &SourceList,
+    embedder: &mut dyn Embedder,
+    results: &[FeedResult],
+    rules: Rules,
+    now: i64,
+) -> Result<Intake> {
+    let mut intake = Intake::default();
+    let new_ids = store.atomically(|store| {
+        let mut new_ids = Vec::new();
+        for result in results {
+            match &result.outcome {
+                Ok(articles) => {
+                    store.record_fetch(&result.source_id, &result.feed_url, now, None)?;
+                    for article in articles {
+                        if let Some(id) = store.add_article(article, now)? {
+                            new_ids.push(id);
+                        }
+                    }
+                }
+                Err(error) => {
+                    store.record_fetch(&result.source_id, &result.feed_url, now, Some(error))?;
+                    intake.failed_feeds += 1;
+                }
+            }
+        }
+        Ok(new_ids)
+    })?;
+    intake.new_articles = new_ids.len();
+
+    collapse_wire_copy(store, sources, &new_ids, rules.open_secs)?;
+    group(store, sources, embedder, rules)?;
+    Ok(intake)
+}
+
+/// Throws away all grouping and redoes it from the stored Articles under
+/// `rules`. For tuning against real news; the app itself never regroups.
+pub fn regroup(store: &mut Store, sources: &SourceList, embedder: &mut dyn Embedder, rules: Rules) -> Result<()> {
+    store.clear_grouping()?;
+    group(store, sources, embedder, rules)
+}
+
+/// Decides, for each new Article, whether it is Wire copy and of what.
+fn collapse_wire_copy(store: &mut Store, sources: &SourceList, new_ids: &[i64], window_secs: i64) -> Result<()> {
+    if new_ids.is_empty() {
+        return Ok(());
+    }
+    let new_ids: BTreeSet<i64> = new_ids.iter().copied().collect();
+    let wires: Vec<_> = sources.wires().collect();
+
+    let mut earliest_new = i64::MAX;
+    for &id in &new_ids {
+        if let Some(article) = store.article(id)? {
+            earliest_new = earliest_new.min(article.published_at);
+        }
+    }
+    let articles = store.articles_since(earliest_new - window_secs)?;
+
+    store.atomically(|store| {
+        let mut collapser = Collapser::new(window_secs);
+        for article in &articles {
+            let is_new = new_ids.contains(&article.id);
+            let own_wire = sources.is_wire(&article.source_id).then_some(article.source_id.as_str());
+            // An Article seen in an earlier round keeps the decision made then.
+            let credited = match (own_wire, is_new) {
+                (Some(_), _) => None,
+                (None, true) => credited_wire(article.byline.as_deref(), &article.summary, &wires),
+                (None, false) => article.wire_id.as_deref(),
+            };
+            let markings = collapser.admit(Incoming {
+                id: article.id,
+                headline: &article.headline,
+                published_at: article.published_at,
+                own_wire,
+                credited,
+            });
+            for marking in &markings {
+                store.record_marking(marking)?;
+            }
+        }
+        Ok(())
+    })
+}
+
+/// Places every Article that has no Story yet.
+fn group(store: &mut Store, sources: &SourceList, embedder: &mut dyn Embedder, rules: Rules) -> Result<()> {
+    let mut waiting = store.ungrouped_articles()?;
+    if waiting.is_empty() {
+        return Ok(());
+    }
+
+    let texts: Vec<String> = waiting
+        .iter()
+        .filter(|article| article.embedding.is_none())
+        .map(|article| article_text(&article.headline, &article.summary))
+        .collect();
+    let mut vectors = embedder.embed(&texts)?.into_iter();
+    for article in waiting.iter_mut().filter(|article| article.embedding.is_none()) {
+        article.embedding = vectors.next();
+    }
+
+    let earliest = waiting.first().map_or(0, |article| article.published_at);
+    let members = store.articles_of_stories_since(earliest - rules.open_secs)?;
+
+    store.atomically(|store| {
+        // The Articles of each open Story, in the order the grouper holds them.
+        let mut articles_of: HashMap<i64, Vec<StoredArticle>> = HashMap::new();
+        let mut open: Vec<OpenStory> = Vec::new();
+        for member in members {
+            let (Some(story_id), Some(vector)) = (member.story_id, member.embedding.as_deref()) else { continue };
+            match open.iter_mut().find(|story| story.id == story_id) {
+                Some(story) => story.add(vector, member.published_at),
+                None => {
+                    let mut story = OpenStory::new(story_id);
+                    story.add(vector, member.published_at);
+                    open.push(story);
+                }
+            }
+            articles_of.entry(story_id).or_default().push(member);
+        }
+
+        let mut grouper = Grouper::new(rules, open);
+        let mut touched = BTreeSet::new();
+        for article in waiting {
+            let Some(vector) = article.embedding.clone() else { continue };
+            store.set_embedding(article.id, &vector)?;
+            let story_id = match grouper.place(&vector, article.published_at) {
+                Some(story_id) => story_id,
+                None => store.create_story()?,
+            };
+            grouper.add(story_id, &vector, article.published_at);
+            store.put_in_story(article.id, story_id)?;
+            articles_of.entry(story_id).or_default().push(article);
+            touched.insert(story_id);
+        }
+
+        // Stories that started apart and have grown alike become one.
+        for (absorbed, into) in grouper.merge_alike() {
+            store.merge_stories(absorbed, into)?;
+            let moved = articles_of.remove(&absorbed).unwrap_or_default();
+            articles_of.entry(into).or_default().extend(moved);
+            touched.remove(&absorbed);
+            touched.insert(into);
+        }
+
+        for story_id in touched {
+            let headline = grouper.story(story_id).and_then(|story| headline_article(story, &articles_of[&story_id], sources));
+            store.refresh_story(story_id, headline)?;
+        }
+        Ok(())
+    })
+}
+
+/// The Article whose headline names a Story: the most typical Wire Article
+/// if a Wire covers it, since a Wire's wording belongs to no Bloc, and
+/// otherwise the most typical Article of all.
+fn headline_article(story: &OpenStory, articles: &[StoredArticle], sources: &SourceList) -> Option<i64> {
+    let originals = || (0..articles.len()).filter(|&position| articles[position].copy_of.is_none());
+    let from_wires = originals().filter(|&position| sources.is_wire(articles[position].counted_source()));
+    story
+        .most_typical(from_wires)
+        .or_else(|| story.most_typical(originals()))
+        .or_else(|| story.most_typical(0..articles.len()))
+        .map(|position| articles[position].id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::feed::FetchedArticle;
+    use crate::home;
+    use crate::text;
+
+    const HOUR: i64 = 3600;
+    const NOW: i64 = 1_796_364_000;
+
+    /// Stands in for the model: Articles sharing most of their words point
+    /// the same way. Enough to exercise the pipeline; says nothing about how
+    /// well the real model groups.
+    struct WordEmbedder;
+
+    impl Embedder for WordEmbedder {
+        fn embed(&mut self, texts: &[String]) -> Result<Vec<Vec<f32>>> {
+            Ok(texts
+                .iter()
+                .map(|text| {
+                    let mut vector = vec![0.0f32; 512];
+                    for word in text::words(text) {
+                        let slot = word.bytes().fold(7usize, |hash, byte| hash.wrapping_mul(31).wrapping_add(byte as usize));
+                        vector[slot % 512] += 1.0;
+                    }
+                    vector
+                })
+                .collect())
+        }
+    }
+
+    fn rules() -> Rules {
+        Rules { join_at: 0.6, nearest_at: 0.6, merge_at: 0.9, open_secs: 48 * HOUR }
+    }
+
+    fn article(source: &str, headline: &str, byline: Option<&str>, hours_ago: i64) -> FetchedArticle {
+        FetchedArticle {
+            source_id: source.into(),
+            url: format!("https://example.com/{source}/{}", headline.replace(' ', "-")),
+            headline: headline.into(),
+            summary: String::new(),
+            byline: byline.map(str::to_string),
+            published_at: NOW - hours_ago * HOUR,
+        }
+    }
+
+    fn fetched(articles: Vec<FetchedArticle>) -> Vec<FeedResult> {
+        articles
+            .into_iter()
+            .map(|article| FeedResult {
+                source_id: article.source_id.clone(),
+                feed_url: format!("https://example.com/{}/feed/{}", article.source_id, article.published_at),
+                outcome: Ok(vec![article]),
+            })
+            .collect()
+    }
+
+    fn take(store: &mut Store, articles: Vec<FetchedArticle>) -> Intake {
+        let sources = SourceList::bundled().unwrap();
+        take_in(store, &sources, &mut WordEmbedder, &fetched(articles), rules(), NOW).unwrap()
+    }
+
+    fn home_list(store: &Store) -> Vec<home::StoryView> {
+        home::view(store, &SourceList::bundled().unwrap(), NOW, false).unwrap().stories
+    }
+
+    const STRIKE: &str = "Russian missile strike on Kyiv kills eight people overnight";
+    const STRIKE_RETOLD: &str = "Eight people killed in overnight Russian missile strike on Kyiv";
+    const RATES: &str = "India central bank raises key interest rate to six percent";
+
+    #[test]
+    fn articles_from_different_sources_about_one_event_become_one_story() {
+        let mut store = Store::in_memory().unwrap();
+        take(&mut store, vec![
+            article("bbc", STRIKE, None, 3),
+            article("tass", STRIKE_RETOLD, None, 2),
+            article("the-hindu", RATES, None, 1),
+        ]);
+        let stories = home_list(&store);
+        assert_eq!(stories.len(), 2);
+        assert_eq!(stories[0].coverage.bloc_count, 2, "the strike, covered by Europe and Russia, ranks first");
+        assert_eq!(stories[1].headline, RATES);
+    }
+
+    #[test]
+    fn a_later_fetch_adds_to_a_story_that_is_still_open() {
+        let mut store = Store::in_memory().unwrap();
+        take(&mut store, vec![article("bbc", STRIKE, None, 3)]);
+        let intake = take(&mut store, vec![article("bbc", STRIKE, None, 3), article("tass", STRIKE_RETOLD, None, 1)]);
+        assert_eq!(intake.new_articles, 1);
+        let stories = home_list(&store);
+        assert_eq!(stories.len(), 1);
+        assert_eq!(stories[0].coverage.source_count, 2);
+    }
+
+    #[test]
+    fn wire_copy_carried_by_several_sources_counts_once_for_the_wire() {
+        let mut store = Store::in_memory().unwrap();
+        take(&mut store, vec![
+            article("reuters", STRIKE, None, 4),
+            article("scmp", STRIKE, Some("Reuters"), 3),
+            article("dawn", STRIKE, Some("Reuters"), 3),
+            article("japan-times", STRIKE, None, 2),
+            article("tass", STRIKE_RETOLD, None, 1),
+        ]);
+        let stories = home_list(&store);
+        assert_eq!(stories.len(), 1);
+        let coverage = &stories[0].coverage;
+        assert_eq!(coverage.wires, 1);
+        assert_eq!(coverage.bloc_count, 1, "only Russia wrote its own Article");
+        assert_eq!(coverage.source_count, 2, "Reuters and TASS");
+
+        let reuters = stories[0].voices.iter().find(|voice| voice.source_name == "Reuters").unwrap();
+        assert_eq!(reuters.articles.len(), 1);
+        assert_eq!(reuters.articles[0].carried_by, ["Dawn", "Japan Times", "South China Morning Post"]);
+    }
+
+    #[test]
+    fn copy_of_a_wire_with_no_feed_still_counts_for_that_wire() {
+        let mut store = Store::in_memory().unwrap();
+        take(&mut store, vec![
+            article("scmp", STRIKE, Some("Agence France-Presse"), 3),
+            article("dawn", STRIKE, Some("AFP"), 2),
+        ]);
+        let stories = home_list(&store);
+        assert_eq!(stories.len(), 1);
+        assert_eq!(stories[0].coverage.wires, 1);
+        assert_eq!(stories[0].coverage.bloc_count, 0);
+        assert_eq!(stories[0].voices[0].source_name, "AFP");
+    }
+
+    #[test]
+    fn a_story_takes_its_headline_from_a_wire_when_one_covers_it() {
+        let mut store = Store::in_memory().unwrap();
+        take(&mut store, vec![article("tass", STRIKE_RETOLD, None, 3), article("reuters", STRIKE, None, 2)]);
+        assert_eq!(home_list(&store)[0].headline, STRIKE);
+    }
+
+    #[test]
+    fn stories_that_grow_alike_are_merged_and_only_one_stays_in_the_home_list() {
+        // Two accounts of one summit start too far apart to join. Later
+        // Articles join one or the other and pull the two Stories together.
+        let mut store = Store::in_memory().unwrap();
+        let sources = SourceList::bundled().unwrap();
+        let merge_readily = Rules { merge_at: 0.3, ..rules() };
+        let articles = vec![
+            article("bbc", "summit leaders sign trade accord", None, 6),
+            article("tass", "protest crowds gather outside venue", None, 5),
+            article("guardian", "summit leaders sign trade accord protest crowds", None, 4),
+            article("rt", "protest crowds gather outside venue summit leaders", None, 3),
+        ];
+        take_in(&mut store, &sources, &mut WordEmbedder, &fetched(articles), merge_readily, NOW).unwrap();
+
+        let stories = home_list(&store);
+        assert_eq!(stories.len(), 1);
+        assert_eq!(stories[0].coverage.source_count, 4);
+        assert_eq!(stories[0].coverage.bloc_count, 2);
+    }
+
+    #[test]
+    fn a_failing_feed_is_counted_and_the_rest_still_come_in() {
+        let mut store = Store::in_memory().unwrap();
+        let sources = SourceList::bundled().unwrap();
+        let mut results = fetched(vec![article("bbc", STRIKE, None, 1)]);
+        results.push(FeedResult {
+            source_id: "tass".into(),
+            feed_url: "https://tass.com/rss/v2.xml".into(),
+            outcome: Err("the site answered 503".into()),
+        });
+        let intake = take_in(&mut store, &sources, &mut WordEmbedder, &results, rules(), NOW).unwrap();
+        assert_eq!(intake, Intake { new_articles: 1, failed_feeds: 1 });
+        assert_eq!(store.failing_feeds().unwrap()[0].source_id, "tass");
+    }
+
+    #[test]
+    fn a_story_that_has_gone_two_days_without_an_article_leaves_the_home_list_but_is_kept() {
+        let mut store = Store::in_memory().unwrap();
+        take(&mut store, vec![article("bbc", STRIKE, None, 60)]);
+        assert!(home_list(&store).is_empty());
+        assert_eq!(store.articles_since(0).unwrap().len(), 1);
+    }
+}
