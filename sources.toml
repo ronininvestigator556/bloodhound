@@ -200,6 +200,15 @@ state_affiliated = true
 feeds = ["https://www.arabnews.com/rss.xml"]
 
 [[source]]
+id = "al-arabiya"
+name = "Al Arabiya"
+country = "Saudi Arabia"
+funder = "MBC Group, majority owned by the Saudi state"
+bloc = "saudi-uae-backed"
+state_affiliated = true
+feeds = ["https://english.alarabiya.net/feed/rss2/en.xml"]
+
+[[source]]
 id = "the-national"
 name = "The National"
 country = "United Arab Emirates"
