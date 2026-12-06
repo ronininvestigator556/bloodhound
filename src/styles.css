@@ -825,3 +825,135 @@ footer {
     row-gap: 4px;
   }
 }
+
+/* --- The Local screen: the place, then its Articles ----------------------- */
+
+.place {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 18px;
+  font-size: 14px;
+}
+
+.place > label {
+  color: var(--muted);
+}
+
+.combo {
+  position: relative;
+  flex: 1;
+  max-width: 340px;
+}
+
+.combo input {
+  width: 100%;
+  font: inherit;
+  font-size: 14.5px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--slot-silent);
+  border-radius: 6px;
+  padding: 6px 9px;
+}
+
+.combo input::placeholder {
+  color: var(--muted);
+}
+
+.options {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 2;
+  padding: 4px;
+  background: var(--paper);
+  border: 1px solid var(--slot-silent);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.14);
+}
+
+.options li {
+  padding: 5px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.options li[aria-selected="true"] {
+  background: var(--paper-raised);
+  box-shadow: inset 3px 0 0 var(--slot-many);
+}
+
+.options .none {
+  color: var(--muted);
+  cursor: default;
+}
+
+.local > .warning {
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+.local section {
+  max-width: 720px;
+  padding-top: 26px;
+}
+
+.local h2 {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.local .note {
+  padding-top: 4px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.local-articles {
+  padding-top: 6px;
+}
+
+.local-articles li {
+  padding: 11px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.local-articles .headline {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.local-articles .headline:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--slot-silent);
+  text-underline-offset: 3px;
+}
+
+.local-articles .summary {
+  display: -webkit-box;
+  margin-top: 3px;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.local-articles .meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  margin-top: 4px;
+}
+
+.local-articles .named {
+  font-weight: 600;
+  color: var(--slot-many);
+}
+
+.local footer {
+  max-width: 720px;
+}

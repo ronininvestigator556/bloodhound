@@ -38,7 +38,7 @@ The owner asked on 2026-12-06 for Briefings with the local model to be prioritiz
 
 Built so far (2026-12-06): the local writer, `qwen2.5:7b` unless another model is chosen in Settings. `gemma4:12b` wrote fuller and better-cited Briefings than `qwen2.5:7b` and `qwen3.5:9b` on the same three Stories in about the same two to five minutes, but holds about 9 GB of memory while it writes and for ten minutes after, which on the owner's 16 GB Mac left 9% of memory free and 14 GB in swap (72% is free with no model loaded). The owner chose to keep `qwen2.5:7b` as the default (2026-12-06); `gemma4:12b` stays one choice away in Settings. A Briefing is written in small jobs because the local model is small: each of up to twelve Articles, spread over the Blocs, is read on its own; the overview is written from the notes; disputes are found among the claims.
 
-Also built (2026-12-06, overnight, with the owner's leave to use judgment): the paid writer and the Settings screen. The paid writer is a Claude model over Anthropic's API, chosen in Settings and never the default. Its API key is typed in Settings by the owner and kept in the operating system's keychain. It does the same small jobs as the local writer, reading four Articles at a time. It has been run only against a stand-in for the service; the owner has to enter a key and read real Briefings from it before it counts as done. Both choices, Anthropic and the keychain, are the owner's to overrule.
+Also built (2026-12-06, overnight, with the owner's leave to use judgment): the paid writer and the Settings screen. The paid writer is a Claude model over Anthropic's API, chosen in Settings and never the default. Its API key is typed in Settings by the owner and kept in the operating system's keychain. It does the same small jobs as the local writer, reading four Articles at a time. The owner entered a key on 2026-12-06 and it wrote its first real Briefing that day (Claude Opus 5.5, nine overview statements, three disputes, three figures from twelve Articles); the owner has still to read several and say whether it counts as done. Both choices, Anthropic and the keychain, are the owner's to overrule.
 
 Not built yet:
 
@@ -57,10 +57,20 @@ Choices made without the owner, each theirs to overrule:
 - **Europe and Eastern Europe do not overlap.** Poland, the Baltics, the Balkans, Ukraine and their neighbours are Eastern Europe; Russia is its own place; Turkey and Egypt are Middle East.
 - **Only Stories filed under a Beat** are shown, as everywhere else in the home list.
 
-Not built: **Local**. Still open before building it:
+**Local** was built on 2026-12-06, after the owner said how it should work: the place is typed in, with the towns and cities it may mean offered as it is typed, and can be changed when travelling.
 
-- **Local Sources.** The Source list is written by hand (`docs/adr/0001`), so Local needs a way to hold Sources per place without the app adding them itself.
-- **Finding the user's location.** There is no server (`docs/adr/0002`). The operating system's location service or a typed place keeps it that way; looking up the IP address would call an outside service.
+- **Local Sources** are a list of their own, `local.toml`, written by hand like the Source list. Each names the town it is centred on and how far it covers, or says it covers its whole state. A local Source has no Perspective and its Articles join no Story, so Local is a list of Articles, not of Stories, and has no coverage bars or Briefings. The owner asked for Alabama: ABC 33/40, WVTM 13 (NBC), WBRC FOX6, AL.com and whatever else could be found. The list has 42 entries for 37 outlets.
+- **The place** is kept in the database. Every town, city and county the Census Bureau lists is bundled (`src-tauri/data/us-places.tsv`), so finding a place and its neighbours calls no outside service (`docs/adr/0002`).
+- **What is shown**, newest first, from the last week: Articles that name the place, its county or a town within 10 miles, with everything from the Sources that cover only that patch; then the same out to 25 miles; then the rest of what the covering Sources published.
+
+Choices made without the owner, each theirs to overrule:
+
+- **The distances**, 10 and 25 miles (`local::CLOSE_MILES`, `local::NEAR_MILES`).
+- **Left out:** Bham Now, 1819 News and WBHM, which can only be read through Google News, where their feeds are mostly event listings, opinion pieces and national radio stories. The Montgomery Advertiser, The Tuscaloosa News and The Gadsden Times refuse the app outright.
+- **Read through Google News:** the Shelby County Reporter, which refuses the app. It gives headlines without summaries, some cut short, and now and then a sponsored page.
+- **Sport and opinion** are left out where a feed's links mark them, as for every Source.
+
+Known weaknesses: a town whose name is also a person's or a thing's ("Vincent", "Clay", "Moody") can be matched wrongly; the last list is long and mixes state news with national filler from the same outlets; a place outside Alabama has no local Sources until some are added to `local.toml`.
 
 ## Behaviour
 

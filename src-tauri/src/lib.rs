@@ -7,8 +7,10 @@ pub mod briefing;
 pub mod desks;
 pub mod embed;
 pub mod feed;
+pub mod gazetteer;
 pub mod grouping;
 pub mod home;
+pub mod local;
 pub mod pipeline;
 pub mod ranking;
 pub mod reader;
@@ -25,7 +27,9 @@ use briefing::anthropic::{self, Claude};
 use briefing::ollama::{self, Ollama};
 use briefing::{Briefing, BriefingView, Notes, Seen, Step, Writer};
 use embed::ModelEmbedder;
+use gazetteer::Gazetteer;
 use grouping::Rules;
+use local::LocalSources;
 use serde::Serialize;
 use settings::{Settings, WriterChoice};
 use sources::SourceList;
@@ -45,6 +49,10 @@ const HOME_CHANGED: &str = "home-changed";
 /// Told to the interface, with the Story's id, whenever a Briefing or the
 /// writing of one has moved on.
 const BRIEFING_CHANGED: &str = "briefing-changed";
+/// Told to the interface whenever the Local screen may have changed.
+const LOCAL_CHANGED: &str = "local-changed";
+/// The most places offered for what has been typed into the place field.
+const PLACES_OFFERED: usize = 8;
 /// Feeds carry items up to a week old, so Stories that recent are filed.
 const FILE_BACK_SECS: i64 = 7 * 24 * 3600;
 /// Set to the name of another model Ollama has, to try it as the Briefing writer.
@@ -68,6 +76,10 @@ struct Writing {
 
 struct App {
     sources: SourceList,
+    local_sources: LocalSources,
+    local_fetching: AtomicBool,
+    /// What the last fetch of the local Sources came to.
+    local_fetched: Mutex<local::Fetched>,
     store: Mutex<Store>,
     /// Loaded on first use; it takes a moment.
     model: Mutex<Option<Model>>,
@@ -117,6 +129,97 @@ async fn refresh_and_announce(handle: AppHandle, app: Arc<App>) {
     }
     app.fetching.store(false, Ordering::SeqCst);
     let _ = handle.emit(HOME_CHANGED, ());
+}
+
+/// Fetches the local Sources that cover where the owner is, and stores
+/// what is new. Does nothing until the owner has said where they are.
+async fn refresh_local(app: Arc<App>) -> Result<()> {
+    let place = with_store(&app, |store, _| Ok(local::place(store, Gazetteer::bundled())?.cloned()))
+        .await
+        .map_err(|error| anyhow!(error))?;
+    let Some(place) = place else { return Ok(()) };
+    let feeds: Vec<(String, String)> = app
+        .local_sources
+        .covering(&place)
+        .into_iter()
+        .flat_map(|source| source.source.feeds.iter().map(|feed| (source.source.id.clone(), feed.clone())))
+        .collect();
+    if feeds.is_empty() {
+        return Ok(());
+    }
+    let results = feed::fetch_feeds(feeds, now()).await;
+    let keeper = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut fetched = local::Fetched { at: Some(now()), ..Default::default() };
+        let mut store = keeper.store.lock().unwrap();
+        store.atomically(|store| {
+            for result in &results {
+                match &result.outcome {
+                    Ok(articles) => {
+                        for article in articles {
+                            store.add_local_article(article, now())?;
+                        }
+                    }
+                    Err(problem) => {
+                        fetched.problems.insert(result.source_id.clone(), problem.clone());
+                    }
+                }
+            }
+            store.forget_local_articles(now() - FILE_BACK_SECS)
+        })?;
+        *keeper.local_fetched.lock().unwrap() = fetched;
+        Ok(())
+    })
+    .await
+    .context("the local fetch was interrupted")?
+}
+
+/// Runs a local fetch unless one is already running, and tells the
+/// interface when it starts and ends.
+async fn refresh_local_and_announce(handle: AppHandle, app: Arc<App>) {
+    if app.local_fetching.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let _ = handle.emit(LOCAL_CHANGED, ());
+    if let Err(error) = refresh_local(app.clone()).await {
+        eprintln!("local refresh failed: {error:#}");
+    }
+    app.local_fetching.store(false, Ordering::SeqCst);
+    let _ = handle.emit(LOCAL_CHANGED, ());
+}
+
+#[tauri::command]
+async fn local_news(app: tauri::State<'_, Arc<App>>) -> Result<local::LocalView, String> {
+    let app = app.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let store = app.store.lock().unwrap();
+        let fetched = app.local_fetched.lock().unwrap().clone();
+        let fetching = app.local_fetching.load(Ordering::SeqCst);
+        local::view(&store, &app.local_sources, Gazetteer::bundled(), &fetched, fetching, now())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+    .map_err(|error| format!("{error:#}"))
+}
+
+/// The towns and cities that what has been typed may mean.
+#[tauri::command]
+fn suggest_places(typed: String) -> Vec<local::PlaceView> {
+    Gazetteer::bundled().suggest(&typed, PLACES_OFFERED).into_iter().map(Into::into).collect()
+}
+
+/// Keeps where the owner is and fetches that place's local Sources.
+#[tauri::command]
+async fn set_local_place(handle: AppHandle, app: tauri::State<'_, Arc<App>>, place: String) -> Result<(), String> {
+    with_store(app.inner(), move |store, _| local::set_place(store, Gazetteer::bundled(), &place)).await?;
+    tauri::async_runtime::spawn(refresh_local_and_announce(handle, app.inner().clone()));
+    Ok(())
+}
+
+#[tauri::command]
+async fn refresh_local_now(handle: AppHandle, app: tauri::State<'_, Arc<App>>) -> Result<(), String> {
+    refresh_local_and_announce(handle, app.inner().clone()).await;
+    Ok(())
 }
 
 #[tauri::command]
@@ -445,6 +548,9 @@ fn set_up(handle: &AppHandle) -> Result<()> {
 
     let app = Arc::new(App {
         sources: SourceList::bundled()?,
+        local_sources: LocalSources::bundled()?,
+        local_fetching: AtomicBool::new(false),
+        local_fetched: Mutex::new(local::Fetched::default()),
         store: Mutex::new(Store::open(&data_dir.join("bloodhound.sqlite"))?),
         model: Mutex::new(None),
         model_dir,
@@ -459,6 +565,8 @@ fn set_up(handle: &AppHandle) -> Result<()> {
     let handle = handle.clone();
     tauri::async_runtime::spawn(async move {
         loop {
+            // The local Sources are few, so their news is on screen long before the main round ends.
+            tauri::async_runtime::spawn(refresh_local_and_announce(handle.clone(), app.clone()));
             refresh_and_announce(handle.clone(), app.clone()).await;
             tokio::time::sleep(FETCH_EVERY).await;
         }
@@ -486,7 +594,11 @@ pub fn run() {
             settings,
             choose_writer,
             keep_paid_key,
-            forget_paid_key
+            forget_paid_key,
+            local_news,
+            suggest_places,
+            set_local_place,
+            refresh_local_now
         ])
         .run(tauri::generate_context!())
         .expect("error while running Bloodhound");

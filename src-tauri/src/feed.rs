@@ -48,6 +48,11 @@ pub struct FeedResult {
 /// Fetches every feed in the Source list at once. A feed that fails is
 /// reported in its result and does not hold up the others.
 pub async fn fetch_all(sources: &SourceList, now: i64) -> Vec<FeedResult> {
+    fetch_feeds(feeds(sources).collect(), now).await
+}
+
+/// Fetches the given feeds at once, each as a Source id and a feed address.
+pub async fn fetch_feeds(feeds: Vec<(String, String)>, now: i64) -> Vec<FeedResult> {
     // Two clients, differing only in TLS library. Some sites refuse the
     // bundled Rust one (Arab News answers 403) and some cannot be reached
     // with the operating system's (IRNA, on macOS). Each feed is tried with
@@ -55,12 +60,13 @@ pub async fn fetch_all(sources: &SourceList, now: i64) -> Vec<FeedResult> {
     let clients = match clients() {
         Ok(clients) => clients,
         Err(error) => {
-            return feeds(sources)
+            return feeds
+                .into_iter()
                 .map(|(source_id, feed_url)| FeedResult { source_id, feed_url, outcome: Err(error.to_string()) })
                 .collect();
         }
     };
-    let fetches = feeds(sources).map(|(source_id, feed_url)| {
+    let fetches = feeds.into_iter().map(|(source_id, feed_url)| {
         let clients = clients.clone();
         async move {
             let mut outcome = fetch_one(&clients[0], &source_id, &feed_url, now).await;
@@ -138,6 +144,11 @@ pub fn parse(source_id: &str, feed_url: &str, document: &[u8], now: i64) -> Resu
                 headline.truncate(cut);
             }
             summary.clear();
+            // A page with no title of its own comes through as "- Publisher".
+            // So does a site's list of its own pages: "December 2026 Archive".
+            if headline.starts_with("- ") || headline.ends_with(" Archive") || headline.ends_with(" Archives") {
+                continue;
+            }
         }
         // Agencies prefix updates with tags such as "(LEAD)" or "(2nd LD)".
         if let Some(tag) = LEADING_TAG.find(&headline) {

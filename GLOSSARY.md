@@ -18,6 +18,10 @@ _Avoid_: Post, item, entry, report
 An outlet that publishes Articles.
 _Avoid_: Publisher, feed, site, outlet
 
+**Local Source**:
+An outlet that covers one part of a country, such as a city's television station or a town's newspaper. It is shown only for the place the owner has typed in. It has no Perspective and belongs to no Bloc, and its Articles join no Story.
+_Avoid_: Local outlet, station, paper
+
 **Beat**:
 One of the fixed subject areas Stories are filed under, such as energy or conflicts. A Story can sit in several Beats.
 _Avoid_: Category, section, topic, tag

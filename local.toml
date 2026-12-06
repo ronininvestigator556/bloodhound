@@ -1,0 +1,368 @@
+# The local Source list: outlets that cover one part of the United States.
+#
+# Local news is shown for the place the owner types in. A local Source is
+# fetched and shown only when it covers that place. It has no Perspective: it
+# belongs to no Bloc, has no Lean and no Stances, and its Articles are kept
+# apart from Stories, so nothing here touches a coverage bar or a Blindspot.
+#
+# Like the Source list, this file is written by a person; there is no in-app
+# way to add a local Source. To follow another part of the country, add its
+# outlets here.
+#
+# Per local Source:
+#   id          short stable name used in the database; never change it once Articles exist
+#   name        as shown in the interface
+#   owner       (optional) who owns it
+#   around      the town or city at the middle of what it covers, as "Name, ST",
+#               spelled as in src-tauri/data/us-places.tsv
+#   miles       how far from there it covers; or, in place of miles:
+#   statewide   true when it covers the whole state
+#   feeds       news feeds. An outlet that refuses the app is read through
+#               Google News's per-site feed, which gives a headline and a link
+#               but no summary.
+#
+# A local Source is shown to someone inside what it covers, and to anyone
+# within 25 miles of the town it is centred on. One that covers 25 miles or
+# less is taken to be about its own patch: all of its Articles count as nearby
+# news, whether or not they name a place.
+#
+# Left out: Bham Now, 1819 News and WBHM. Their own feeds refuse the app or
+# are empty, and Google News's feed for them is mostly event listings,
+# opinion pieces and national radio stories, which cannot be told from local
+# news there.
+
+# --- Alabama: Birmingham and the towns around it ---------------------------
+
+[[source]]
+id = "wbma"
+name = "ABC 33/40"
+owner = "Sinclair Broadcast Group"
+around = "Birmingham, AL"
+miles = 60
+feeds = ["https://abc3340.com/news/local.rss"]
+
+[[source]]
+id = "wvtm"
+name = "WVTM 13"
+owner = "Hearst Television"
+around = "Birmingham, AL"
+miles = 60
+feeds = ["https://www.wvtm13.com/local-news-rss"]
+
+[[source]]
+id = "wbrc"
+name = "WBRC FOX6"
+owner = "Gray Media"
+around = "Birmingham, AL"
+miles = 60
+feeds = ["https://www.wbrc.com/arc/outboundfeeds/rss/category/news/?outputType=xml"]
+
+[[source]]
+id = "wiat"
+name = "CBS 42"
+owner = "Nexstar Media Group"
+around = "Birmingham, AL"
+miles = 60
+feeds = ["https://www.cbs42.com/news/local/feed/"]
+
+[[source]]
+id = "birmingham-times"
+name = "The Birmingham Times"
+around = "Birmingham, AL"
+miles = 25
+feeds = ["https://www.birminghamtimes.com/feed/"]
+
+[[source]]
+id = "birminghamwatch"
+name = "BirminghamWatch"
+owner = "Non-profit newsroom"
+around = "Birmingham, AL"
+miles = 25
+feeds = ["https://birminghamwatch.org/feed/"]
+
+[[source]]
+id = "shelby-county-reporter"
+name = "Shelby County Reporter"
+around = "Columbiana, AL"
+miles = 20
+feeds = ["https://news.google.com/rss/search?q=site:shelbycountyreporter.com+when:7d&hl=en-US&gl=US&ceid=US:en"]
+
+[[source]]
+id = "280-living"
+name = "280 Living"
+owner = "Starnes Media"
+around = "Chelsea, AL"
+miles = 12
+feeds = ["https://280living.com/api/rss/content.rss"]
+
+[[source]]
+id = "hoover-sun"
+name = "Hoover Sun"
+owner = "Starnes Media"
+around = "Hoover, AL"
+miles = 10
+feeds = ["https://hooversun.com/api/rss/content.rss"]
+
+[[source]]
+id = "vestavia-voice"
+name = "Vestavia Voice"
+owner = "Starnes Media"
+around = "Vestavia Hills, AL"
+miles = 8
+feeds = ["https://vestaviavoice.com/api/rss/content.rss"]
+
+[[source]]
+id = "homewood-star"
+name = "The Homewood Star"
+owner = "Starnes Media"
+around = "Homewood, AL"
+miles = 8
+feeds = ["https://thehomewoodstar.com/api/rss/content.rss"]
+
+[[source]]
+id = "village-living"
+name = "Village Living"
+owner = "Starnes Media"
+around = "Mountain Brook, AL"
+miles = 8
+feeds = ["https://villagelivingonline.com/api/rss/content.rss"]
+
+[[source]]
+id = "cahaba-sun"
+name = "Cahaba Sun"
+owner = "Starnes Media"
+around = "Trussville, AL"
+miles = 10
+feeds = ["https://cahabasun.com/api/rss/content.rss"]
+
+[[source]]
+id = "trussville-tribune"
+name = "The Trussville Tribune"
+around = "Trussville, AL"
+miles = 15
+feeds = ["https://www.trussvilletribune.com/feed/"]
+
+[[source]]
+id = "daily-home"
+name = "The Daily Home"
+owner = "Consolidated Publishing"
+around = "Talladega, AL"
+miles = 35
+feeds = ["https://www.annistonstar.com/search/?f=rss&t=article&c=the_daily_home&l=25&s=start_time&sd=desc"]
+
+[[source]]
+id = "sylacauga-news"
+name = "Sylacauga News"
+around = "Sylacauga, AL"
+miles = 20
+feeds = ["https://www.sylacauganews.com/feed/"]
+
+# --- Alabama: the whole state ----------------------------------------------
+
+[[source]]
+id = "al-com"
+name = "AL.com"
+owner = "Advance Local"
+around = "Birmingham, AL"
+statewide = true
+feeds = ["https://www.al.com/arc/outboundfeeds/rss/category/news/?outputType=xml"]
+
+# AL.com's Birmingham pages.
+[[source]]
+id = "al-com-birmingham"
+name = "AL.com"
+owner = "Advance Local"
+around = "Birmingham, AL"
+miles = 40
+feeds = ["https://www.al.com/arc/outboundfeeds/rss/category/news/birmingham/?outputType=xml"]
+
+# AL.com's Huntsville pages.
+[[source]]
+id = "al-com-huntsville"
+name = "AL.com"
+owner = "Advance Local"
+around = "Huntsville, AL"
+miles = 40
+feeds = ["https://www.al.com/arc/outboundfeeds/rss/category/news/huntsville/?outputType=xml"]
+
+# AL.com's Mobile pages.
+[[source]]
+id = "al-com-mobile"
+name = "AL.com"
+owner = "Advance Local"
+around = "Mobile, AL"
+miles = 40
+feeds = ["https://www.al.com/arc/outboundfeeds/rss/category/news/mobile/?outputType=xml"]
+
+# AL.com's Montgomery pages.
+[[source]]
+id = "al-com-montgomery"
+name = "AL.com"
+owner = "Advance Local"
+around = "Montgomery, AL"
+miles = 40
+feeds = ["https://www.al.com/arc/outboundfeeds/rss/category/news/montgomery/?outputType=xml"]
+
+# AL.com's Tuscaloosa pages.
+[[source]]
+id = "al-com-tuscaloosa"
+name = "AL.com"
+owner = "Advance Local"
+around = "Tuscaloosa, AL"
+miles = 40
+feeds = ["https://www.al.com/arc/outboundfeeds/rss/category/news/tuscaloosa/?outputType=xml"]
+[[source]]
+id = "alabama-reflector"
+name = "Alabama Reflector"
+owner = "States Newsroom, non-profit"
+around = "Montgomery, AL"
+statewide = true
+feeds = ["https://alabamareflector.com/feed/"]
+
+[[source]]
+id = "alabama-daily-news"
+name = "Alabama Daily News"
+around = "Montgomery, AL"
+statewide = true
+feeds = ["https://aldailynews.com/feed/"]
+
+[[source]]
+id = "alabama-political-reporter"
+name = "Alabama Political Reporter"
+around = "Montgomery, AL"
+statewide = true
+feeds = ["https://www.alreporter.com/feed/"]
+
+[[source]]
+id = "yellowhammer"
+name = "Yellowhammer News"
+around = "Birmingham, AL"
+statewide = true
+feeds = ["https://yellowhammernews.com/feed/"]
+
+[[source]]
+id = "alabama-public-radio"
+name = "Alabama Public Radio"
+owner = "University of Alabama"
+around = "Tuscaloosa, AL"
+statewide = true
+feeds = ["https://www.apr.org/news.rss"]
+
+# --- Alabama: the other cities ---------------------------------------------
+
+[[source]]
+id = "tuscaloosa-thread"
+name = "Tuscaloosa Thread"
+owner = "Townsquare Media"
+around = "Tuscaloosa, AL"
+miles = 30
+feeds = ["https://tuscaloosathread.com/feed/"]
+
+[[source]]
+id = "anniston-star"
+name = "The Anniston Star"
+owner = "Consolidated Publishing"
+around = "Anniston, AL"
+miles = 30
+feeds = ["https://www.annistonstar.com/search/?f=rss&t=article&c=news&l=25&s=start_time&sd=desc"]
+
+[[source]]
+id = "wsfa"
+name = "WSFA 12"
+owner = "Gray Media"
+around = "Montgomery, AL"
+miles = 60
+feeds = ["https://www.wsfa.com/arc/outboundfeeds/rss/?outputType=xml"]
+
+[[source]]
+id = "alabama-news-network"
+name = "Alabama News Network"
+around = "Montgomery, AL"
+miles = 60
+feeds = ["https://www.alabamanews.net/feed/"]
+
+[[source]]
+id = "waff"
+name = "WAFF 48"
+owner = "Gray Media"
+around = "Huntsville, AL"
+miles = 60
+feeds = ["https://www.waff.com/arc/outboundfeeds/rss/?outputType=xml"]
+
+[[source]]
+id = "whnt"
+name = "WHNT News 19"
+owner = "Nexstar Media Group"
+around = "Huntsville, AL"
+miles = 60
+feeds = ["https://whnt.com/news/feed/"]
+
+[[source]]
+id = "rocket-city-now"
+name = "Rocket City Now"
+owner = "Tegna"
+around = "Huntsville, AL"
+miles = 60
+feeds = ["https://www.rocketcitynow.com/feeds/syndication/rss/news/local"]
+
+[[source]]
+id = "decatur-daily"
+name = "The Decatur Daily"
+around = "Decatur, AL"
+miles = 30
+feeds = ["https://www.decaturdaily.com/search/?f=rss&t=article&c=news&l=25&s=start_time&sd=desc"]
+
+[[source]]
+id = "wkrg"
+name = "WKRG News 5"
+owner = "Nexstar Media Group"
+around = "Mobile, AL"
+miles = 60
+feeds = ["https://www.wkrg.com/feed/"]
+
+[[source]]
+id = "wala"
+name = "FOX10 News"
+owner = "Gray Media"
+around = "Mobile, AL"
+miles = 60
+feeds = ["https://www.fox10tv.com/arc/outboundfeeds/rss/?outputType=xml"]
+
+[[source]]
+id = "lagniappe"
+name = "Lagniappe"
+around = "Mobile, AL"
+miles = 40
+feeds = ["https://www.lagniappemobile.com/search/?f=rss&t=article&c=news&l=25&s=start_time&sd=desc"]
+
+[[source]]
+id = "wtvy"
+name = "WTVY News 4"
+owner = "Gray Media"
+around = "Dothan, AL"
+miles = 60
+feeds = ["https://www.wtvy.com/arc/outboundfeeds/rss/?outputType=xml"]
+
+[[source]]
+id = "wdhn"
+name = "WDHN"
+owner = "Nexstar Media Group"
+around = "Dothan, AL"
+miles = 60
+feeds = ["https://www.wdhn.com/feed/"]
+
+[[source]]
+id = "dothan-eagle"
+name = "Dothan Eagle"
+owner = "Lee Enterprises"
+around = "Dothan, AL"
+miles = 30
+feeds = ["https://dothaneagle.com/search/?f=rss&t=article&c=news/local&l=25&s=start_time&sd=desc"]
+
+[[source]]
+id = "oa-news"
+name = "Opelika-Auburn News"
+owner = "Lee Enterprises"
+around = "Opelika, AL"
+miles = 30
+feeds = ["https://oanow.com/search/?f=rss&t=article&c=news/local&l=25&s=start_time&sd=desc"]

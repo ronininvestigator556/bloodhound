@@ -205,3 +205,48 @@ export interface SettingsView {
   /** A model named when the app was started, which writes every Briefing. */
   model_override: string | null;
 }
+
+/** A town or city Local news can be shown for. */
+export interface PlaceView {
+  /** As kept: "Chelsea, AL". */
+  short: string;
+  /** As read: "Chelsea, Alabama". */
+  label: string;
+}
+
+/** An Article from a local Source. */
+export interface LocalArticle {
+  url: string;
+  headline: string;
+  summary: string;
+  source_name: string;
+  published_at: number;
+  /** The nearby town, city or county the Article names, if it names one. */
+  named: string | null;
+  /** How far that place is; null for a county and for the place itself. */
+  miles: number | null;
+}
+
+export interface LocalSourceView {
+  name: string;
+  /** Why its last fetch failed; null when it worked. */
+  problem: string | null;
+}
+
+/** What the Local screen shows (LocalView in local.rs). */
+export interface LocalView {
+  /** Where the owner has said they are; null until they say. */
+  place: PlaceView | null;
+  /** Articles about the place, its county or somewhere within `close_miles`, newest first. */
+  here: LocalArticle[];
+  /** Articles about places further out, up to `miles`. */
+  near: LocalArticle[];
+  /** The other Articles from the local Sources that cover the place. */
+  rest: LocalArticle[];
+  /** The local Sources that cover the place. */
+  sources: LocalSourceView[];
+  close_miles: number;
+  miles: number;
+  fetching: boolean;
+  updated_at: number | null;
+}

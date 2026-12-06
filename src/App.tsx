@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { HomeView, SettingsView, SourceView, StoryView } from "./types";
+import type { HomeView, LocalView, SettingsView, SourceView, StoryView } from "./types";
 import { BlocCodes, StoryList } from "./Stories";
 import { Sources, sourcesStatus } from "./Sources";
 import { Settings, settingsStatus } from "./Settings";
+import { Local, localStatus } from "./Local";
 import { ago, count, plural } from "./words";
 
 /** What the main column shows. A Beat or a Desk is named by its id. */
-type Place = "all" | "blindspots" | "saved" | "sources" | "settings" | { beat: string } | { desk: string };
+type Place = "all" | "blindspots" | "saved" | "sources" | "settings" | "local" | { beat: string } | { desk: string };
 
 /** The most Stories a search returns (SEARCH_LIMIT in home.rs). */
 const SEARCH_LIMIT = 100;
@@ -36,6 +37,8 @@ export default function App() {
   const [results, setResults] = useState<StoryView[] | null>(null);
   const [sources, setSources] = useState<SourceView[] | null>(null);
   const [settings, setSettings] = useState<SettingsView | null>(null);
+  const [local, setLocal] = useState<LocalView | null>(null);
+  const [localProblem, setLocalProblem] = useState<string | null>(null);
 
   const load = useCallback(() => {
     invoke<HomeView>("home")
@@ -56,6 +59,22 @@ export default function App() {
       clearInterval(clock);
     };
   }, [load]);
+
+  // Local news has its own fetch, so it is loaded apart from the Stories.
+  const loadLocal = useCallback(() => {
+    // A failure here is shown on the Local screen; it does not take the Stories away.
+    invoke<LocalView>("local_news")
+      .then((view) => {
+        setLocal(view);
+        setLocalProblem(null);
+      })
+      .catch((error) => setLocalProblem(String(error)));
+  }, []);
+  useEffect(() => {
+    loadLocal();
+    const stopListening = listen("local-changed", loadLocal);
+    return () => void stopListening.then((stop) => stop());
+  }, [loadLocal]);
 
   // Search as the words are typed, and again when a fetch brings new Articles.
   const words = query.trim();
@@ -94,6 +113,8 @@ export default function App() {
   useEffect(() => {
     if (showingSettings) loadSettings();
   }, [showingSettings, loadSettings]);
+
+  const showingLocal = place === "local" && words === "";
 
   /** Changes a Story where it is shown, without waiting for the next fetch. */
   const change = useCallback((id: number, to: Partial<StoryView>) => {
@@ -183,6 +204,10 @@ export default function App() {
     key = "settings";
     title = "Settings";
     status = settings === null ? "" : settingsStatus(settings);
+  } else if (place === "local") {
+    key = "local";
+    title = "Local";
+    status = local === null ? "" : localStatus(local, now);
   } else if (place === "blindspots") {
     key = "blindspots";
     title = "Blindspots";
@@ -223,7 +248,7 @@ export default function App() {
 
   const failing = home.failing.length;
   /** A screen that is not a list of Stories. */
-  const plain = showingSources || showingSettings;
+  const plain = showingSources || showingSettings || showingLocal;
 
   return (
     <div className="app">
@@ -239,7 +264,10 @@ export default function App() {
         <nav aria-label="Lists">
           <ul>{link("all", "All Stories", counts.all)}</ul>
           <ul>{home.beats.map((beat) => link({ beat: beat.id }, beat.name, counts.beats.get(beat.id)))}</ul>
-          <ul>{home.desks.map((desk) => link({ desk: desk.id }, desk.name, counts.desks.get(desk.id)))}</ul>
+          <ul>
+            {home.desks.map((desk) => link({ desk: desk.id }, desk.name, counts.desks.get(desk.id)))}
+            {link("local", "Local", local?.place ? local.here.length : undefined)}
+          </ul>
           <ul>
             {link("blindspots", "Blindspots", counts.blindspots)}
             {link("saved", "Saved", counts.saved)}
@@ -257,16 +285,38 @@ export default function App() {
             <h1>{title}</h1>
             <p className="meta">{status}</p>
           </div>
-          {!showingSettings && (
-            <button type="button" className="quiet" disabled={home.fetching} onClick={() => void invoke("refresh_now")}>
-              {home.fetching ? "Fetching…" : "Fetch now"}
-            </button>
-          )}
+          {showingLocal
+            ? local?.place && (
+                <button
+                  type="button"
+                  className="quiet"
+                  disabled={local.fetching}
+                  onClick={() => void invoke("refresh_local_now")}
+                >
+                  {local.fetching ? "Fetching…" : "Fetch now"}
+                </button>
+              )
+            : !showingSettings && (
+                <button
+                  type="button"
+                  className="quiet"
+                  disabled={home.fetching}
+                  onClick={() => void invoke("refresh_now")}
+                >
+                  {home.fetching ? "Fetching…" : "Fetch now"}
+                </button>
+              )}
           {!plain && <BlocCodes blocs={home.blocs} />}
         </header>
 
         {showingSettings ? (
           settings && <Settings settings={settings} onChanged={loadSettings} />
+        ) : showingLocal ? (
+          localProblem ? (
+            <p className="empty">Bloodhound could not read the local news. {localProblem}</p>
+          ) : (
+            local && <Local local={local} now={now} onChanged={loadLocal} />
+          )
         ) : showingSources ? (
           sources && <Sources sources={sources} blocs={home.blocs} />
         ) : (

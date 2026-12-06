@@ -10,7 +10,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use std::collections::HashMap;
 use std::path::Path;
 
-const SCHEMA_VERSION: i64 = 4;
+const SCHEMA_VERSION: i64 = 5;
 
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS story (
@@ -85,6 +85,20 @@ CREATE TABLE IF NOT EXISTS briefing (
 
 -- What the owner has chosen in Settings. Never a secret: the paid writer's
 -- API key is kept in the operating system's keychain (see secrets.rs).
+-- Articles from local Sources. They are kept apart from `article`: a local
+-- Source has no Perspective and its Articles join no Story.
+CREATE TABLE IF NOT EXISTS local_article (
+    id INTEGER PRIMARY KEY,
+    source_id TEXT NOT NULL,
+    url TEXT NOT NULL UNIQUE,
+    headline TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    published_at INTEGER NOT NULL,
+    fetched_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS local_article_by_time ON local_article(published_at);
+CREATE INDEX IF NOT EXISTS local_article_by_source_headline ON local_article(source_id, headline);
+
 CREATE TABLE IF NOT EXISTS setting (
     name  TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -112,6 +126,16 @@ impl StoredArticle {
     pub fn counted_source(&self) -> &str {
         self.wire_id.as_deref().unwrap_or(&self.source_id)
     }
+}
+
+/// An Article from a local Source.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StoredLocalArticle {
+    pub source_id: String,
+    pub url: String,
+    pub headline: String,
+    pub summary: String,
+    pub published_at: i64,
 }
 
 /// Notes a Briefing writer took from one Article, as it stored them.
@@ -473,6 +497,43 @@ impl Store {
              ON CONFLICT(article_id) DO UPDATE SET writer = ?2, seen = ?3, notes = ?4, read_at = ?5",
             params![notes.article_id, notes.writer, notes.seen, notes.notes, read_at],
         )?;
+        Ok(())
+    }
+
+    /// Stores a local Source's Article unless it is already here: same link,
+    /// or the same headline from the same Source. Says whether it was new.
+    pub fn add_local_article(&self, article: &FetchedArticle, fetched_at: i64) -> Result<bool> {
+        let added = self.conn.execute(
+            "INSERT INTO local_article (source_id, url, headline, summary, published_at, fetched_at)
+             SELECT ?1, ?2, ?3, ?4, ?5, ?6
+             WHERE NOT EXISTS (SELECT 1 FROM local_article WHERE url = ?2)
+               AND NOT EXISTS (SELECT 1 FROM local_article WHERE source_id = ?1 AND headline = ?3)",
+            params![article.source_id, article.url, article.headline, article.summary, article.published_at, fetched_at],
+        )?;
+        Ok(added > 0)
+    }
+
+    /// Local Sources' Articles published at or after `since`, newest first.
+    pub fn local_articles_since(&self, since: i64) -> Result<Vec<StoredLocalArticle>> {
+        let mut statement = self.conn.prepare(
+            "SELECT source_id, url, headline, summary, published_at FROM local_article
+             WHERE published_at >= ?1 ORDER BY published_at DESC, id DESC",
+        )?;
+        let rows = statement.query_map([since], |row| {
+            Ok(StoredLocalArticle {
+                source_id: row.get(0)?,
+                url: row.get(1)?,
+                headline: row.get(2)?,
+                summary: row.get(3)?,
+                published_at: row.get(4)?,
+            })
+        })?;
+        rows.collect::<rusqlite::Result<_>>().map_err(Into::into)
+    }
+
+    /// Drops local Sources' Articles published before `before`.
+    pub fn forget_local_articles(&self, before: i64) -> Result<()> {
+        self.conn.execute("DELETE FROM local_article WHERE published_at < ?1", [before])?;
         Ok(())
     }
 
