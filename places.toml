@@ -1,0 +1,120 @@
+# The names that tell Bloodhound where a Story happens.
+#
+# A Story sits at a Desk when enough of its Articles' headlines carry one of
+# that Desk's names: a country, a city, a people, a government body or a
+# leader. Where a Story happens is read from what it is about, never from
+# the Bloc of the Sources covering it. A Story can sit at several Desks; one
+# whose headlines name no place sits at none.
+#
+# To correct a Story that sits at the wrong Desk, or at none, add or remove a
+# name here. A name matches whole words only, whatever the capitals, except
+# that a name of three letters or fewer ("US", "EU", "Xi") must match its
+# capitals exactly. Leave out names that mean two places ("Georgia",
+# "Jordan").
+#
+# `takes_in` lists Desks whose Stories also sit at this one: World is every
+# Story from outside the United States.
+#
+# "Desk" is a working word for this grouping; the owner has not chosen the
+# term yet (see docs/build-brief.md).
+
+[[desk]]
+id = "world"
+name = "World"
+takes_in = ["europe", "russia", "asia", "middle-east", "eastern-europe"]
+names = [
+  "world", "global", "worldwide", "international",
+  "United Nations", "UN", "NATO", "G7", "G20", "BRICS", "IMF", "World Bank", "WTO", "WHO", "OPEC", "OPEC+",
+  "Africa", "African", "Nigeria", "Nigerian", "South Africa", "South African", "Kenya", "Kenyan", "Ethiopia",
+  "Sudan", "Sudanese", "Congo", "Somalia", "Libya", "Libyan", "Mali", "Niger", "Sahel", "Morocco", "Algeria",
+  "Tunisia", "Ghana", "Uganda", "Rwanda", "Zimbabwe", "Mozambique", "Tanzania", "Senegal", "Burkina Faso",
+  "Latin America", "Latin American", "Mexico", "Mexican", "Brazil", "Brazilian", "Argentina", "Argentine",
+  "Chile", "Chilean", "Colombia", "Colombian", "Venezuela", "Venezuelan", "Peru", "Cuba", "Cuban", "Haiti",
+  "Ecuador", "Bolivia", "Panama", "Caribbean", "Nicaragua", "Honduras", "Guatemala", "El Salvador",
+  "Canada", "Canadian", "Ottawa", "Australia", "Australian", "New Zealand", "Arctic", "Antarctica",
+  "Caucasus", "Armenia", "Armenian", "Azerbaijan",
+]
+
+[[desk]]
+id = "us"
+name = "US"
+names = [
+  "US", "U.S.", "USA", "United States", "America", "American", "Americans",
+  "Washington", "White House", "Pentagon", "Congress", "Senate", "Capitol Hill", "State Department",
+  "Federal Reserve", "Fed", "Wall Street", "Nasdaq", "Dow", "S&P 500",
+  "FBI", "CIA", "NSA", "DOJ", "SEC", "FDA", "FTC", "FCC", "EPA", "USDA", "NASA", "DHS", "IRS", "GOP",
+  "Republicans", "Democrats", "Trump", "Vance", "Rubio", "Hegseth", "Bessent", "Powell",
+  "Alabama", "Alaska", "Arizona", "Arkansas", "California", "Colorado", "Connecticut", "Delaware", "Florida",
+  "Hawaii", "Idaho", "Illinois", "Indiana", "Iowa", "Kansas", "Kentucky", "Louisiana", "Maine", "Maryland",
+  "Massachusetts", "Michigan", "Minnesota", "Mississippi", "Missouri", "Montana", "Nebraska", "Nevada",
+  "New Hampshire", "New Jersey", "New Mexico", "New York", "North Carolina", "North Dakota", "Ohio", "Oklahoma",
+  "Oregon", "Pennsylvania", "Rhode Island", "South Carolina", "South Dakota", "Tennessee", "Texas", "Utah",
+  "Vermont", "Virginia", "West Virginia", "Wisconsin", "Wyoming", "Puerto Rico",
+  "Los Angeles", "Chicago", "Houston", "Miami", "San Francisco", "Seattle", "Boston", "Atlanta", "Detroit",
+  "Las Vegas", "Silicon Valley", "Dallas", "Denver", "Philadelphia", "Phoenix",
+]
+
+[[desk]]
+id = "europe"
+name = "Europe"
+names = [
+  "Europe", "European", "Europeans", "EU", "Brussels", "eurozone", "ECB", "Bank of England",
+  "UK", "U.K.", "Britain", "British", "England", "Scotland", "Scottish", "Wales", "Northern Ireland", "London",
+  "France", "French", "Paris", "Germany", "German", "Berlin", "Italy", "Italian", "Rome", "Spain", "Spanish",
+  "Madrid", "Netherlands", "Dutch", "Belgium", "Belgian", "Austria", "Austrian", "Vienna", "Switzerland",
+  "Swiss", "Sweden", "Swedish", "Norway", "Norwegian", "Denmark", "Danish", "Finland", "Finnish", "Ireland",
+  "Irish", "Dublin", "Portugal", "Portuguese", "Greece", "Greek", "Athens", "Iceland", "Greenland",
+  "Luxembourg", "Cyprus", "Malta", "Vatican",
+  "Starmer", "Macron", "Merz", "Meloni", "von der Leyen", "King Charles",
+]
+
+[[desk]]
+id = "russia"
+name = "Russia"
+names = [
+  "Russia", "Russian", "Russians", "Moscow", "Kremlin", "Putin", "Lavrov", "Peskov", "Medvedev", "Siberia",
+  "St Petersburg", "St. Petersburg",
+]
+
+[[desk]]
+id = "asia"
+name = "Asia"
+names = [
+  "Asia", "Asian", "Indo-Pacific", "ASEAN", "South China Sea",
+  "China", "Chinese", "Beijing", "Shanghai", "Hong Kong", "Xinjiang", "Tibet", "Xi", "Xi Jinping",
+  "Taiwan", "Taiwanese", "Taipei", "Japan", "Japanese", "Tokyo",
+  "Korea", "Korean", "Koreans", "Seoul", "Pyongyang", "Kim Jong Un",
+  "India", "Indian", "New Delhi", "Delhi", "Mumbai", "Modi", "Kashmir", "Sensex", "Nifty", "RBI", "SEBI", "rupee",
+  "Pakistan", "Pakistani", "Islamabad", "Afghanistan", "Afghan", "Taliban", "Kabul",
+  "Bangladesh", "Sri Lanka", "Nepal", "Myanmar", "Thailand", "Thai", "Vietnam", "Vietnamese", "Philippines",
+  "Philippine", "Manila", "Indonesia", "Indonesian", "Jakarta", "Malaysia", "Malaysian", "Singapore",
+  "Cambodia", "Laos", "Mongolia", "Kazakhstan", "Uzbekistan", "Kyrgyzstan", "Tajikistan", "Turkmenistan",
+]
+
+[[desk]]
+id = "middle-east"
+name = "Middle East"
+names = [
+  "Middle East", "Mideast", "Persian Gulf", "Red Sea", "Strait of Hormuz", "Hormuz", "Suez",
+  "Israel", "Israeli", "Israelis", "Jerusalem", "Tel Aviv", "Netanyahu", "IDF",
+  "Gaza", "Palestinian", "Palestinians", "Palestine", "West Bank", "Hamas", "Hezbollah",
+  "Iran", "Iranian", "Iranians", "Tehran", "IRGC", "Khamenei",
+  "Iraq", "Iraqi", "Baghdad", "Syria", "Syrian", "Damascus", "Lebanon", "Lebanese", "Beirut", "Jordanian", "Amman",
+  "Saudi", "Saudi Arabia", "Riyadh", "UAE", "Emirates", "Emirati", "Dubai", "Abu Dhabi", "Qatar", "Qatari",
+  "Doha", "Kuwait", "Bahrain", "Oman", "Yemen", "Yemeni", "Houthi", "Houthis", "Kurdish", "Kurds",
+  "Turkey", "Turkish", "Türkiye", "Ankara", "Istanbul", "Erdogan", "Egypt", "Egyptian", "Cairo",
+]
+
+[[desk]]
+id = "eastern-europe"
+name = "Eastern Europe"
+names = [
+  "Eastern Europe", "Balkans", "Baltic", "Baltics",
+  "Ukraine", "Ukrainian", "Ukrainians", "Kyiv", "Kiev", "Zelensky", "Zelenskyy", "Zelenskiy", "Donbas",
+  "Donetsk", "Kharkiv", "Odesa", "Odessa", "Zaporizhzhia", "Kherson", "Crimea",
+  "Poland", "Polish", "Warsaw", "Belarus", "Belarusian", "Minsk", "Lukashenko", "Moldova", "Moldovan",
+  "Romania", "Romanian", "Bucharest", "Hungary", "Hungarian", "Budapest", "Orban", "Czech", "Prague",
+  "Slovakia", "Slovak", "Bulgaria", "Bulgarian", "Serbia", "Serbian", "Belgrade", "Kosovo", "Bosnia",
+  "Croatia", "Croatian", "Slovenia", "Montenegro", "Albania", "North Macedonia",
+  "Estonia", "Estonian", "Latvia", "Latvian", "Lithuania", "Lithuanian",
+]

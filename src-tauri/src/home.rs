@@ -2,6 +2,7 @@
 //! list, each built from the database and the Source list.
 
 use crate::beats::{BEATS, Beat};
+use crate::desks::{Desk, Desks};
 use crate::grouping::Rules;
 use crate::ranking::{self, Coverage, Ranked};
 use crate::sources::{BLOCS, Bloc, Source, SourceList, WIRES};
@@ -20,6 +21,7 @@ pub struct HomeView {
     /// The Blocs, in the order of every Story's `coverage.sources_by_bloc`.
     pub blocs: Vec<Bloc>,
     pub beats: Vec<Beat>,
+    pub desks: Vec<Desk>,
     /// Open Stories filed under a Beat, and every saved Story, ranked.
     pub stories: Vec<StoryView>,
     /// Open Stories that fit no Beat. They are kept but not listed.
@@ -41,6 +43,8 @@ pub struct StoryView {
     pub voices: Vec<Voice>,
     /// The ids of the Beats the Story is filed under, in the Beats' own order.
     pub beats: Vec<String>,
+    /// The ids of the Desks the Story sits at: where it happens.
+    pub desks: Vec<String>,
     /// For a Blindspot: the id of the one Bloc covering it.
     pub blindspot: Option<String>,
     pub saved: bool,
@@ -141,6 +145,7 @@ pub fn view(store: &Store, sources: &SourceList, now: i64, fetching: bool) -> Re
     Ok(HomeView {
         blocs: BLOCS.to_vec(),
         beats: BEATS.to_vec(),
+        desks: Desks::bundled().all(),
         stories,
         hidden_count,
         source_count: sources.all().len(),
@@ -246,6 +251,7 @@ fn story_view(
         coverage,
         voices,
         beats,
+        desks: Desks::bundled().file(articles.iter().map(|article| article.headline.as_str())),
         blindspot,
         saved: story.saved_at.is_some(),
         unread: story.read_at.is_none_or(|read_at| articles.iter().any(|article| article.fetched_at > read_at)),

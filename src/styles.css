@@ -74,6 +74,7 @@ main {
 h1,
 h2,
 h3,
+h4,
 p,
 ul,
 ol {
@@ -104,6 +105,18 @@ header {
   padding: 26px 0 10px;
   background: var(--paper);
   border-bottom: 1px solid var(--rule);
+}
+
+/* Unread dots sit in the margin left of the list; this keeps them from
+   showing beside the header as rows scroll under it. */
+header::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -28px;
+  width: 28px;
+  background: var(--paper);
 }
 
 header.plain {
@@ -357,6 +370,149 @@ a:focus-visible {
   padding: 0 0 6px;
 }
 
+/* --- The Briefing: set apart from the Articles, because a model wrote it -- */
+
+.briefing {
+  max-width: 720px;
+  margin: 4px 0 10px;
+  padding: 12px 16px 4px;
+  background: var(--paper-raised);
+  border-radius: 8px;
+}
+
+.briefing-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 16px;
+  padding-bottom: 10px;
+}
+
+.briefing-head h3 {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.briefing-head .meta {
+  grid-column: 1;
+  margin-top: 2px;
+}
+
+.briefing-head .quiet {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: start;
+}
+
+.briefing section {
+  display: grid;
+  grid-template-columns: 134px minmax(0, 1fr);
+  column-gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.briefing section h3 {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--muted);
+  padding-top: 2px;
+}
+
+.statements li,
+.disputes li {
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+
+.statements li + li {
+  margin-top: 6px;
+}
+
+/* A claim is what somebody says; everything unmarked is reported as having happened. */
+.claim {
+  margin-right: 6px;
+  padding: 0 4px;
+  font-size: 11.5px;
+  color: var(--muted);
+  border: 1px solid var(--slot-silent);
+  border-radius: 3px;
+}
+
+.cites {
+  margin-left: 4px;
+  white-space: nowrap;
+}
+
+.cite {
+  display: inline-block;
+  min-width: 17px;
+  margin-left: 2px;
+  padding: 0 3px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 15px;
+  text-align: center;
+  text-decoration: none;
+  color: var(--slot-many);
+  border: 1px solid var(--slot-one);
+  border-radius: 3px;
+  vertical-align: 1px;
+}
+
+.cite:hover {
+  color: var(--paper);
+  background: var(--slot-many);
+  border-color: var(--slot-many);
+}
+
+.disputes > li + li {
+  margin-top: 12px;
+}
+
+.question {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.disputes ul li {
+  margin-top: 4px;
+}
+
+.who {
+  font-weight: 500;
+}
+
+.by {
+  margin-left: 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.report + .report {
+  margin-top: 14px;
+}
+
+.report h4 {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.read {
+  margin-top: 6px;
+}
+
+.read .cites {
+  margin: 0 6px 0 0;
+}
+
+.read .statements {
+  margin-top: 3px;
+}
+
+.read .statements li + li {
+  margin-top: 3px;
+}
+
 .articles {
   padding: 2px 0 18px;
   max-width: 720px;
@@ -560,6 +716,96 @@ footer {
   overflow-wrap: anywhere;
 }
 
+/* --- The Settings screen -------------------------------------------------- */
+
+.settings section {
+  max-width: 640px;
+  padding-top: 22px;
+}
+
+.settings h2 {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.settings .note {
+  padding-top: 6px;
+  font-size: 14.5px;
+  color: var(--muted);
+}
+
+.choice {
+  margin-top: 18px;
+  padding: 14px 16px 16px;
+  background: var(--paper-raised);
+  border-radius: 8px;
+}
+
+.choice:has(.pick input:checked) {
+  box-shadow: inset 3px 0 0 var(--slot-many);
+}
+
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15.5px;
+  font-weight: 600;
+}
+
+.pick input {
+  margin: 0;
+  accent-color: var(--slot-many);
+}
+
+.choice > p {
+  margin: 4px 0 0 24px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.choice > .warning {
+  color: var(--ink);
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 0 24px;
+  font-size: 14px;
+}
+
+.field > span:first-child,
+.field > label {
+  flex: none;
+  width: 58px;
+  color: var(--muted);
+}
+
+.field select,
+.field input {
+  flex: 1;
+  min-width: 0;
+  max-width: 300px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--slot-silent);
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+
+.field select:disabled {
+  color: var(--muted);
+}
+
+.settings > section > .warning {
+  margin-top: 14px;
+  font-size: 14px;
+}
+
 .perspective .tag {
   display: block;
   margin-left: 0;
@@ -573,7 +819,8 @@ footer {
     --slot-gap: 2px;
     --wires-gap: 8px;
   }
-  .articles section {
+  .articles section,
+  .briefing section {
     grid-template-columns: 1fr;
     row-gap: 4px;
   }

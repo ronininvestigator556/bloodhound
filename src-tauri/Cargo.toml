@@ -18,13 +18,16 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# `preserve_order`: a Briefing writer fills in an answer in the order its
+# shape lists the fields, so the text of a statement must come before the
+# Articles it cites.
+serde_json = { version = "1", features = ["preserve_order"] }
 toml = "1"
 anyhow = "1"
 regex = "1"
 html-escape = "0.2"
 futures = "0.3"
-tokio = { version = "1", features = ["time"] }
+tokio = { version = "1", features = ["time", "rt"] }
 # Both TLS libraries are built in: the bundled Rust one and the operating
 # system's. Each is refused by some sites the other reaches; see `feed.rs`.
 reqwest = { version = "0.13", features = ["native-tls", "gzip", "brotli", "deflate"] }
@@ -33,6 +36,11 @@ rusqlite = { version = "0.43", features = ["bundled"] }
 # The grouping model runs inside the app. `hf-hub` is left out on purpose:
 # the model ships in the bundle and nothing is downloaded at run time.
 fastembed = { version = "7", default-features = false, features = ["onnx", "ort-download-binaries-rustls-tls", "onig"] }
+dom_smoothie = "0.20"
+keyring = "4"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt", "net", "io-util"] }
 
 [profile.release]
 codegen-units = 1

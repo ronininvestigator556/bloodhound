@@ -52,10 +52,9 @@ pub async fn fetch_all(sources: &SourceList, now: i64) -> Vec<FeedResult> {
     // bundled Rust one (Arab News answers 403) and some cannot be reached
     // with the operating system's (IRNA, on macOS). Each feed is tried with
     // the first and, if that fails, with the second.
-    let builder = || reqwest::Client::builder().user_agent(USER_AGENT).timeout(TIMEOUT);
-    let clients = match (builder().tls_backend_rustls().build(), builder().tls_backend_native().build()) {
-        (Ok(bundled), Ok(system)) => [bundled, system],
-        (Err(error), _) | (_, Err(error)) => {
+    let clients = match clients() {
+        Ok(clients) => clients,
+        Err(error) => {
             return feeds(sources)
                 .map(|(source_id, feed_url)| FeedResult { source_id, feed_url, outcome: Err(error.to_string()) })
                 .collect();
@@ -73,6 +72,13 @@ pub async fn fetch_all(sources: &SourceList, now: i64) -> Vec<FeedResult> {
         }
     });
     futures::future::join_all(fetches).await
+}
+
+/// The two clients every site is tried with: the bundled TLS library first,
+/// then the operating system's.
+pub(crate) fn clients() -> reqwest::Result<[reqwest::Client; 2]> {
+    let builder = || reqwest::Client::builder().user_agent(USER_AGENT).timeout(TIMEOUT);
+    Ok([builder().tls_backend_rustls().build()?, builder().tls_backend_native().build()?])
 }
 
 fn feeds(sources: &SourceList) -> impl Iterator<Item = (String, String)> + '_ {

@@ -36,14 +36,29 @@ Written when a Story is opened, never ahead of time. Done when a Briefing meets 
 
 The owner asked on 2026-12-06 for Briefings with the local model to be prioritized. Start this stage as soon as Stage 2's code is in; do not wait for the owner's review of the Source list.
 
+Built so far (2026-12-06): the local writer, `qwen2.5:7b` unless another model is chosen in Settings. `gemma4:12b` wrote fuller and better-cited Briefings than `qwen2.5:7b` and `qwen3.5:9b` on the same three Stories in about the same two to five minutes, but holds about 9 GB of memory while it writes and for ten minutes after, which on the owner's 16 GB Mac left 9% of memory free and 14 GB in swap (72% is free with no model loaded). The owner chose to keep `qwen2.5:7b` as the default (2026-12-06); `gemma4:12b` stays one choice away in Settings. A Briefing is written in small jobs because the local model is small: each of up to twelve Articles, spread over the Blocs, is read on its own; the overview is written from the notes; disputes are found among the claims.
+
+Also built (2026-12-06, overnight, with the owner's leave to use judgment): the paid writer and the Settings screen. The paid writer is a Claude model over Anthropic's API, chosen in Settings and never the default. Its API key is typed in Settings by the owner and kept in the operating system's keychain. It does the same small jobs as the local writer, reading four Articles at a time. It has been run only against a stand-in for the service; the owner has to enter a key and read real Briefings from it before it counts as done. Both choices, Anthropic and the keychain, are the owner's to overrule.
+
+Not built yet:
+
+- **What each Bloc leaves out.** Tried and left out. Asked which Articles carry a given statement, the local model said "not there" for facts that were in the text, about one time in three. A wrong "leaves out" is worse than none, so the Briefing shows what each Bloc's Sources report and stops there. Try again with the paid writer.
+
 ### Later: news by place
 
-Asked for by the owner on 2026-12-06; not designed yet. Stories sorted by where they happen, alongside Beats: World, US, Europe, Russia, Asia, Middle East, Eastern Europe, and Local. Local is news for where the user is, found automatically or typed in by the user (they may be on a VPN).
+Asked for by the owner on 2026-12-06. Stories sorted by where they happen, alongside Beats: World, US, Europe, Russia, Asia, Middle East, Eastern Europe, and Local. Local is news for where the user is, found automatically or typed in by the user (they may be on a VPN).
 
-Open before building:
+Built (2026-12-06, overnight, with the owner's leave to use judgment): every place but Local. Each is listed in the sidebar under the Beats. A Story gets its place from the names in its Articles' headlines (`places.toml`): at least three in ten of the headlines must name a country, city, people, government body or leader of that place. The Blocs of the Sources covering it play no part. A Story can have several places; about three in ten open Stories name no place (AI, crypto and company news mostly) and have none.
 
-- **The word.** `GLOSSARY.md` already rules out "Region" (it would be confused with Bloc) and "Category" and "section" (confused with Beat). The owner picks the term; "Desk" is one candidate.
-- **How a Story gets its place.** From what the Story is about, never from the Bloc of the Sources covering it.
+Choices made without the owner, each theirs to overrule:
+
+- **The word.** The code, `places.toml` and this brief say "Desk". `GLOSSARY.md` rules out "Region", "Category" and "section" and does not yet have this term; the interface shows only the places' own names, so renaming touches no screen.
+- **World** is every Story from outside the United States: the other places plus Africa, Latin America, Canada, Oceania and bodies such as the UN.
+- **Europe and Eastern Europe do not overlap.** Poland, the Baltics, the Balkans, Ukraine and their neighbours are Eastern Europe; Russia is its own place; Turkey and Egypt are Middle East.
+- **Only Stories filed under a Beat** are shown, as everywhere else in the home list.
+
+Not built: **Local**. Still open before building it:
+
 - **Local Sources.** The Source list is written by hand (`docs/adr/0001`), so Local needs a way to hold Sources per place without the app adding them itself.
 - **Finding the user's location.** There is no server (`docs/adr/0002`). The operating system's location service or a typed place keeps it that way; looking up the IP address would call an outside service.
 

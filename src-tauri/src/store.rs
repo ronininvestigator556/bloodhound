@@ -10,7 +10,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use std::collections::HashMap;
 use std::path::Path;
 
-const SCHEMA_VERSION: i64 = 2;
+const SCHEMA_VERSION: i64 = 4;
 
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS story (
@@ -64,6 +64,31 @@ CREATE TABLE IF NOT EXISTS feed_fetch (
     fetched_at INTEGER NOT NULL,
     error      TEXT
 );
+
+-- What a Briefing writer noted from an Article, kept so the Article is read
+-- once. The Article's full text is never kept (docs/adr/0003).
+CREATE TABLE IF NOT EXISTS article_notes (
+    article_id INTEGER PRIMARY KEY REFERENCES article(id),
+    writer     TEXT NOT NULL,
+    -- 'full' or 'summary': how much of the Article the writer saw.
+    seen       TEXT NOT NULL,
+    notes      TEXT NOT NULL,
+    read_at    INTEGER NOT NULL
+);
+
+-- The latest Briefing of each Story, as JSON (see briefing::Briefing).
+CREATE TABLE IF NOT EXISTS briefing (
+    story_id   INTEGER PRIMARY KEY REFERENCES story(id),
+    written_at INTEGER NOT NULL,
+    body       TEXT NOT NULL
+);
+
+-- What the owner has chosen in Settings. Never a secret: the paid writer's
+-- API key is kept in the operating system's keychain (see secrets.rs).
+CREATE TABLE IF NOT EXISTS setting (
+    name  TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 ";
 
 #[derive(Debug, Clone)]
@@ -87,6 +112,15 @@ impl StoredArticle {
     pub fn counted_source(&self) -> &str {
         self.wire_id.as_deref().unwrap_or(&self.source_id)
     }
+}
+
+/// Notes a Briefing writer took from one Article, as it stored them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredNotes {
+    pub article_id: i64,
+    pub writer: String,
+    pub seen: String,
+    pub notes: String,
 }
 
 #[derive(Debug, Clone)]
@@ -348,6 +382,8 @@ impl Store {
             params![absorbed, into],
         )?;
         self.conn.execute("DELETE FROM story_beat WHERE story_id = ?1", [absorbed])?;
+        // Its Briefing was written from part of what is now a larger Story.
+        self.conn.execute("DELETE FROM briefing WHERE story_id = ?1", [absorbed])?;
         // Stories merged into `absorbed` earlier now lead to `into` as well.
         self.conn.execute("UPDATE story SET merged_into = ?2 WHERE merged_into = ?1", params![absorbed, into])?;
         Ok(())
@@ -412,7 +448,59 @@ impl Store {
     /// Forgets all grouping so it can be redone from the stored Articles.
     /// For tuning only; the app itself never regroups.
     pub fn clear_grouping(&self) -> Result<()> {
-        self.conn.execute_batch("UPDATE article SET story_id = NULL; DELETE FROM story_beat; DELETE FROM story;")?;
+        self.conn.execute_batch(
+            "UPDATE article SET story_id = NULL; DELETE FROM story_beat; DELETE FROM briefing; DELETE FROM story;",
+        )?;
+        Ok(())
+    }
+
+    /// The notes Briefing writers have taken from a Story's Articles.
+    pub fn notes_of_story(&self, story_id: i64) -> Result<Vec<StoredNotes>> {
+        let mut statement = self.conn.prepare(
+            "SELECT n.article_id, n.writer, n.seen, n.notes FROM article_notes n
+             JOIN article a ON a.id = n.article_id WHERE a.story_id = ?1",
+        )?;
+        let rows = statement.query_map([story_id], |row| {
+            Ok(StoredNotes { article_id: row.get(0)?, writer: row.get(1)?, seen: row.get(2)?, notes: row.get(3)? })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Keeps a writer's notes on an Article, in place of any taken before.
+    pub fn save_notes(&self, notes: &StoredNotes, read_at: i64) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO article_notes (article_id, writer, seen, notes, read_at) VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(article_id) DO UPDATE SET writer = ?2, seen = ?3, notes = ?4, read_at = ?5",
+            params![notes.article_id, notes.writer, notes.seen, notes.notes, read_at],
+        )?;
+        Ok(())
+    }
+
+    /// What Settings holds under a name, if anything was ever chosen.
+    pub fn setting(&self, name: &str) -> Result<Option<String>> {
+        Ok(self.conn.query_row("SELECT value FROM setting WHERE name = ?1", [name], |row| row.get(0)).optional()?)
+    }
+
+    pub fn set_setting(&self, name: &str, value: &str) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO setting (name, value) VALUES (?1, ?2) ON CONFLICT(name) DO UPDATE SET value = ?2",
+            params![name, value],
+        )?;
+        Ok(())
+    }
+
+    /// A Story's Briefing, as the JSON it was saved as.
+    pub fn briefing(&self, story_id: i64) -> Result<Option<String>> {
+        Ok(self.conn.query_row("SELECT body FROM briefing WHERE story_id = ?1", [story_id], |row| row.get(0)).optional()?)
+    }
+
+    /// Keeps a Story's Briefing, in place of any written before.
+    pub fn save_briefing(&self, story_id: i64, written_at: i64, body: &str) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO briefing (story_id, written_at, body) VALUES (?1, ?2, ?3)
+             ON CONFLICT(story_id) DO UPDATE SET written_at = ?2, body = ?3",
+            params![story_id, written_at, body],
+        )?;
         Ok(())
     }
 }
@@ -552,6 +640,44 @@ mod tests {
         store.merge_stories(small, large).unwrap();
         assert_eq!(store.saved_stories().unwrap().iter().map(|story| story.id).collect::<Vec<_>>(), [large]);
         assert_eq!(store.articles_of_story(large).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn a_briefing_is_kept_and_replaced_by_a_rewrite() {
+        let store = Store::in_memory().unwrap();
+        let story = story_with(&store, "https://example.com/a", "Talks resume in Geneva");
+        assert_eq!(store.briefing(story).unwrap(), None);
+        store.save_briefing(story, 5000, "first").unwrap();
+        store.save_briefing(story, 6000, "second").unwrap();
+        assert_eq!(store.briefing(story).unwrap().as_deref(), Some("second"));
+    }
+
+    #[test]
+    fn a_briefing_does_not_outlive_its_story_becoming_part_of_another() {
+        let store = Store::in_memory().unwrap();
+        let small = story_with(&store, "https://example.com/a", "Talks resume in Geneva");
+        let large = story_with(&store, "https://example.com/b", "Geneva talks resume");
+        store.save_briefing(small, 5000, "of the small Story").unwrap();
+        store.save_briefing(large, 5000, "of the large Story").unwrap();
+        store.merge_stories(small, large).unwrap();
+        assert_eq!(store.briefing(small).unwrap(), None);
+        assert_eq!(store.briefing(large).unwrap().as_deref(), Some("of the large Story"));
+    }
+
+    #[test]
+    fn notes_on_an_article_are_kept_once_and_found_by_story() {
+        let store = Store::in_memory().unwrap();
+        let story = story_with(&store, "https://example.com/a", "Talks resume in Geneva");
+        let article = store.articles_of_story(story).unwrap()[0].id;
+        let notes = |seen: &str, notes: &str| StoredNotes {
+            article_id: article,
+            writer: "a writer".into(),
+            seen: seen.into(),
+            notes: notes.into(),
+        };
+        store.save_notes(&notes("summary", "thin"), 5000).unwrap();
+        store.save_notes(&notes("full", "thorough"), 6000).unwrap();
+        assert_eq!(store.notes_of_story(story).unwrap(), [notes("full", "thorough")]);
     }
 
     #[test]

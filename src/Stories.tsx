@@ -2,6 +2,7 @@ import { useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { Beat, Bloc, Coverage, StoryView, Voice } from "./types";
 import { WIRES, ago, capital, plural } from "./words";
+import { Briefing } from "./Briefing";
 
 /** How many Stories a list shows before "Show more". */
 const PAGE = 200;
@@ -134,6 +135,7 @@ function Opened({
           Mark unread
         </button>
       </div>
+      <Briefing storyId={story.id} blocs={blocs} now={now} />
       <div className="articles">
         {groups.map((group) => (
           <section key={group.id}>

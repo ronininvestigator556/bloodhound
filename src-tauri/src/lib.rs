@@ -1,28 +1,40 @@
 //! Bloodhound's core: fetch feeds, collapse Wire copy, group Articles into
-//! Stories, file them under Beats and serve the interface what it draws.
+//! Stories, file them under Beats, write Briefings and serve the interface
+//! what it draws.
 
 pub mod beats;
+pub mod briefing;
+pub mod desks;
 pub mod embed;
 pub mod feed;
 pub mod grouping;
 pub mod home;
 pub mod pipeline;
 pub mod ranking;
+pub mod reader;
+pub mod secrets;
+pub mod settings;
 pub mod sources;
 pub mod store;
 pub mod text;
 pub mod wire;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, anyhow};
 use beats::{Examples, Filer, FilingRules};
+use briefing::anthropic::{self, Claude};
+use briefing::ollama::{self, Ollama};
+use briefing::{Briefing, BriefingView, Notes, Seen, Step, Writer};
 use embed::ModelEmbedder;
 use grouping::Rules;
+use serde::Serialize;
+use settings::{Settings, WriterChoice};
 use sources::SourceList;
+use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use store::Store;
+use store::{Store, StoredArticle, StoredNotes};
 use tauri::path::BaseDirectory;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -30,13 +42,28 @@ use tauri::{AppHandle, Emitter, Manager};
 const FETCH_EVERY: Duration = Duration::from_secs(20 * 60);
 /// Told to the interface whenever the home list may have changed.
 const HOME_CHANGED: &str = "home-changed";
+/// Told to the interface, with the Story's id, whenever a Briefing or the
+/// writing of one has moved on.
+const BRIEFING_CHANGED: &str = "briefing-changed";
 /// Feeds carry items up to a week old, so Stories that recent are filed.
 const FILE_BACK_SECS: i64 = 7 * 24 * 3600;
+/// Set to the name of another model Ollama has, to try it as the Briefing writer.
+const MODEL_OVERRIDE: &str = "BLOODHOUND_BRIEFING_MODEL";
 
 /// The grouping model, and what it has been told each Beat looks like.
 struct Model {
     embedder: ModelEmbedder,
     filer: Filer,
+}
+
+/// The Briefing being written. There is one at a time: the local model
+/// does one thing at once, and a Story opened later takes its place.
+struct Writing {
+    story_id: i64,
+    /// What the writer is doing, in words for the interface.
+    stage: String,
+    /// The Briefing so far, once the overview is written.
+    draft: Option<Briefing>,
 }
 
 struct App {
@@ -46,6 +73,12 @@ struct App {
     model: Mutex<Option<Model>>,
     model_dir: PathBuf,
     fetching: AtomicBool,
+    writing: Mutex<Option<Writing>>,
+    /// Counts requests for a Briefing. A writer whose number is no longer
+    /// the latest stops at its next step.
+    writing_turn: AtomicU64,
+    /// Why the last attempt at a Story's Briefing failed, by Story.
+    briefing_errors: Mutex<HashMap<i64, String>>,
 }
 
 pub fn now() -> i64 {
@@ -132,6 +165,270 @@ async fn set_read(app: tauri::State<'_, Arc<App>>, story_id: i64, read: bool) ->
     with_store(app.inner(), move |store, _| store.set_read(story_id, read.then(now))).await
 }
 
+/// A Story's Briefing as the Story screen shows it.
+#[derive(Serialize)]
+struct BriefingState {
+    briefing: Option<BriefingView>,
+    /// What the writer is doing, while it is writing this Story's Briefing.
+    writing: Option<String>,
+    /// Why the last attempt failed, if it did.
+    error: Option<String>,
+    /// False for a Story with one Article: there is nothing to compare.
+    can_write: bool,
+    /// Whether the writer is a model on this computer, which takes minutes.
+    on_this_computer: bool,
+}
+
+#[tauri::command]
+async fn briefing(app: tauri::State<'_, Arc<App>>, story_id: i64) -> Result<BriefingState, String> {
+    let (writing, draft) = match app.writing.lock().unwrap().as_ref() {
+        Some(writing) if writing.story_id == story_id => (Some(writing.stage.clone()), writing.draft.clone()),
+        _ => (None, None),
+    };
+    let error = app.briefing_errors.lock().unwrap().get(&story_id).cloned();
+    with_store(app.inner(), move |store, sources| {
+        let article_count = briefing::shown(&store.articles_of_story(story_id)?).len();
+        // A Briefing kept in a shape this version cannot read counts as none.
+        let kept = store.briefing(story_id)?.and_then(|body| serde_json::from_str::<Briefing>(&body).ok());
+        let briefing =
+            draft.or(kept).map(|briefing| briefing::view(briefing, article_count, store, sources)).transpose()?;
+        let on_this_computer =
+            std::env::var(MODEL_OVERRIDE).is_ok() || Settings::load(store)?.writer == WriterChoice::Local;
+        Ok(BriefingState { briefing, writing, error, can_write: article_count >= 2, on_this_computer })
+    })
+    .await
+}
+
+/// Starts writing a Story's Briefing and returns at once; the interface
+/// hears `briefing-changed` as the writing moves on. A Briefing being
+/// written for another Story is dropped at its next step.
+#[tauri::command]
+async fn write_briefing(handle: AppHandle, app: tauri::State<'_, Arc<App>>, story_id: i64) -> Result<(), String> {
+    let app = app.inner().clone();
+    let (turn, set_aside) = {
+        let mut writing = app.writing.lock().unwrap();
+        if writing.as_ref().is_some_and(|writing| writing.story_id == story_id) {
+            return Ok(());
+        }
+        let set_aside = writing.as_ref().map(|writing| writing.story_id);
+        *writing = Some(Writing { story_id, stage: "Fetching the Articles".to_string(), draft: None });
+        (app.writing_turn.fetch_add(1, Ordering::SeqCst) + 1, set_aside)
+    };
+    app.briefing_errors.lock().unwrap().remove(&story_id);
+    let _ = handle.emit(BRIEFING_CHANGED, story_id);
+    if let Some(set_aside) = set_aside {
+        // The Story whose Briefing was being written is told it no longer is.
+        let _ = handle.emit(BRIEFING_CHANGED, set_aside);
+    }
+
+    tauri::async_runtime::spawn(async move {
+        let outcome = write_one(&handle, &app, story_id, turn).await;
+        // A later request has taken over; what is being written is no longer ours to clear.
+        if app.writing_turn.load(Ordering::SeqCst) != turn {
+            return;
+        }
+        *app.writing.lock().unwrap() = None;
+        if let Err(error) = outcome {
+            app.briefing_errors.lock().unwrap().insert(story_id, format!("{error:#}"));
+        }
+        let _ = handle.emit(BRIEFING_CHANGED, story_id);
+    });
+    Ok(())
+}
+
+/// Writes one Story's Briefing with the writer chosen in Settings.
+async fn write_one(handle: &AppHandle, app: &Arc<App>, story_id: i64, turn: u64) -> Result<()> {
+    let settings = with_store(app, |store, _| Settings::load(store)).await.map_err(|error| anyhow!(error))?;
+    if let Ok(model) = std::env::var(MODEL_OVERRIDE) {
+        return write_with(&Ollama::local(&model)?, handle, app, story_id, turn).await;
+    }
+    match settings.writer {
+        WriterChoice::Local => write_with(&Ollama::local(&settings.local_model)?, handle, app, story_id, turn).await,
+        WriterChoice::Paid => {
+            let model = anthropic::model(&settings.paid_model).unwrap_or(&anthropic::MODELS[0]);
+            // The operating system may stop to ask the user before it gives the key.
+            let key = tauri::async_runtime::spawn_blocking(secrets::kept).await??;
+            let key = key.context("No API key is kept. Enter one in Settings, then write the Briefing again.")?;
+            write_with(&Claude::new(model, key)?, handle, app, story_id, turn).await
+        }
+    }
+}
+
+/// Writes one Story's Briefing and keeps it, unless a later request takes over.
+async fn write_with<W: Writer>(
+    writer: &W,
+    handle: &AppHandle,
+    app: &Arc<App>,
+    story_id: i64,
+    turn: u64,
+) -> Result<()> {
+    let name = writer.name();
+
+    // Notes are reused only if this writer took them, reading the way it reads now.
+    let name = format!("{name}, reading {}", briefing::READING_VERSION);
+    let by_writer = name.clone();
+    let (candidates, kept, article_count) = with_store(app, move |store, sources| {
+        let articles = store.articles_of_story(story_id)?;
+        let shown = briefing::shown(&articles);
+        let candidates: Vec<(StoredArticle, f32)> = briefing::candidates(&shown, sources)
+            .into_iter()
+            .map(|(article, nearness)| (article.clone(), nearness))
+            .collect();
+        let kept: HashMap<i64, StoredNotes> = store
+            .notes_of_story(story_id)?
+            .into_iter()
+            .filter(|notes| notes.writer == by_writer)
+            .map(|notes| (notes.article_id, notes))
+            .collect();
+        Ok((candidates, kept, shown.len()))
+    })
+    .await
+    .map_err(|error| anyhow!(error))?;
+
+    // An Article this writer has already read in full is not fetched again.
+    let read_in_full = |id: i64| kept.get(&id).is_some_and(|notes| notes.seen == Seen::Full.as_str());
+    let to_fetch: Vec<&StoredArticle> =
+        candidates.iter().map(|(article, _)| article).filter(|article| !read_in_full(article.id)).collect();
+    let urls: Vec<String> = to_fetch.iter().map(|article| article.url.clone()).collect();
+    let pages = reader::read_all(&urls).await;
+    let mut texts: HashMap<i64, String> =
+        to_fetch.iter().zip(pages).filter_map(|(article, page)| Some((article.id, page?))).collect();
+    for (article, _) in &candidates {
+        if read_in_full(article.id) {
+            texts.insert(article.id, String::new());
+        }
+    }
+
+    let candidates: Vec<(&StoredArticle, f32)> = candidates.iter().map(|(article, nearness)| (article, *nearness)).collect();
+    let mut chosen = briefing::choose(&candidates, &texts, &app.sources);
+    let mut known: HashMap<i64, Notes> = HashMap::new();
+    for chosen in &mut chosen {
+        let Some(notes) = kept.get(&chosen.article.id) else { continue };
+        let full = notes.seen == Seen::Full.as_str();
+        if (full || notes.seen == chosen.seen.as_str())
+            && let Ok(parsed) = serde_json::from_str(&notes.notes)
+        {
+            known.insert(chosen.article.id, parsed);
+            if full {
+                chosen.seen = Seen::Full;
+            }
+        }
+    }
+
+    let on = |step: Step<'_>| -> bool {
+        if app.writing_turn.load(Ordering::SeqCst) != turn {
+            return false;
+        }
+        let stage = |stage: String| {
+            if let Some(writing) = app.writing.lock().unwrap().as_mut() {
+                writing.stage = stage;
+            }
+        };
+        match step {
+            Step::Reading { number, total } => stage(format!("Reading Article {number} of {total}")),
+            Step::Read { article_id, seen, notes } => {
+                // Kept in the background: a slow database must not hold the writer up.
+                if let Ok(notes) = serde_json::to_string(notes) {
+                    let notes = StoredNotes { article_id, writer: name.clone(), seen: seen.as_str().to_string(), notes };
+                    let app = app.clone();
+                    tauri::async_runtime::spawn_blocking(move || {
+                        let _ = app.store.lock().unwrap().save_notes(&notes, now());
+                    });
+                }
+                return true;
+            }
+            Step::WritingOverview => stage("Writing the overview".to_string()),
+            Step::Draft(draft) => {
+                if let Some(writing) = app.writing.lock().unwrap().as_mut() {
+                    writing.draft = Some(draft.clone());
+                    writing.stage = "Looking for disputes".to_string();
+                }
+            }
+            Step::FindingDisputes => {}
+        }
+        let _ = handle.emit(BRIEFING_CHANGED, story_id);
+        true
+    };
+
+    let written = briefing::write(writer, chosen, &known, article_count, &app.sources, &now, &on).await?;
+    let Some(written) = written else { return Ok(()) };
+    let body = serde_json::to_string(&written)?;
+    with_store(app, move |store, _| store.save_briefing(story_id, written.written_at, &body))
+        .await
+        .map_err(|error| anyhow!(error))
+}
+
+/// A model the paid writer can use, as Settings lists it.
+#[derive(Serialize)]
+struct PaidModel {
+    id: &'static str,
+    name: &'static str,
+}
+
+/// What the Settings screen shows.
+#[derive(Serialize)]
+struct SettingsView {
+    writer: WriterChoice,
+    local_model: String,
+    /// The models Ollama has on this computer; `None` when Ollama is not running.
+    local_models: Option<Vec<ollama::LocalModel>>,
+    paid_model: String,
+    paid_models: Vec<PaidModel>,
+    paid_key_kept: bool,
+    /// Set when the app was started with a model named for it to try, which
+    /// then writes every Briefing whatever is chosen here.
+    model_override: Option<String>,
+}
+
+#[tauri::command]
+async fn settings(app: tauri::State<'_, Arc<App>>) -> Result<SettingsView, String> {
+    let settings = with_store(app.inner(), |store, _| Settings::load(store)).await?;
+    Ok(SettingsView {
+        writer: settings.writer,
+        local_model: settings.local_model,
+        local_models: ollama::models().await.ok(),
+        paid_model: settings.paid_model,
+        paid_models: anthropic::MODELS.iter().map(|model| PaidModel { id: model.id, name: model.name }).collect(),
+        paid_key_kept: settings.paid_key_kept,
+        model_override: std::env::var(MODEL_OVERRIDE).ok(),
+    })
+}
+
+/// Chooses which writer writes Briefings from now on, and each writer's model.
+#[tauri::command]
+async fn choose_writer(
+    app: tauri::State<'_, Arc<App>>,
+    writer: WriterChoice,
+    local_model: String,
+    paid_model: String,
+) -> Result<(), String> {
+    with_store(app.inner(), move |store, _| settings::choose(store, writer, &local_model, &paid_model)).await
+}
+
+/// Keeps the paid writer's API key in this computer's keychain.
+#[tauri::command]
+async fn keep_paid_key(app: tauri::State<'_, Arc<App>>, key: String) -> Result<(), String> {
+    let key = key.trim().to_string();
+    if key.is_empty() {
+        return Err("Enter the API key first.".to_string());
+    }
+    tauri::async_runtime::spawn_blocking(move || secrets::keep(&key))
+        .await
+        .map_err(|error| error.to_string())?
+        .map_err(|error| format!("{error:#}"))?;
+    with_store(app.inner(), |store, _| settings::set_key_kept(store, true)).await
+}
+
+/// Forgets the paid writer's API key. Briefings go back to the local writer.
+#[tauri::command]
+async fn forget_paid_key(app: tauri::State<'_, Arc<App>>) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(secrets::forget)
+        .await
+        .map_err(|error| error.to_string())?
+        .map_err(|error| format!("{error:#}"))?;
+    with_store(app.inner(), |store, _| settings::set_key_kept(store, false)).await
+}
+
 #[tauri::command]
 async fn refresh_now(handle: AppHandle, app: tauri::State<'_, Arc<App>>) -> Result<(), String> {
     refresh_and_announce(handle, app.inner().clone()).await;
@@ -152,6 +449,9 @@ fn set_up(handle: &AppHandle) -> Result<()> {
         model: Mutex::new(None),
         model_dir,
         fetching: AtomicBool::new(false),
+        writing: Mutex::new(None),
+        writing_turn: AtomicU64::new(0),
+        briefing_errors: Mutex::new(HashMap::new()),
     });
     handle.manage(app.clone());
 
@@ -174,7 +474,20 @@ pub fn run() {
             set_up(app.handle())?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![home, refresh_now, search, source_list, set_saved, set_read])
+        .invoke_handler(tauri::generate_handler![
+            home,
+            refresh_now,
+            search,
+            source_list,
+            set_saved,
+            set_read,
+            briefing,
+            write_briefing,
+            settings,
+            choose_writer,
+            keep_paid_key,
+            forget_paid_key
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Bloodhound");
 }

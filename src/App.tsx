@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { HomeView, SourceView, StoryView } from "./types";
+import type { HomeView, SettingsView, SourceView, StoryView } from "./types";
 import { BlocCodes, StoryList } from "./Stories";
 import { Sources, sourcesStatus } from "./Sources";
+import { Settings, settingsStatus } from "./Settings";
 import { ago, count, plural } from "./words";
 
-/** What the main column shows. A Beat is named by its id. */
-type Place = "all" | "blindspots" | "saved" | "sources" | { beat: string };
+/** What the main column shows. A Beat or a Desk is named by its id. */
+type Place = "all" | "blindspots" | "saved" | "sources" | "settings" | { beat: string } | { desk: string };
 
 /** The most Stories a search returns (SEARCH_LIMIT in home.rs). */
 const SEARCH_LIMIT = 100;
@@ -34,6 +35,7 @@ export default function App() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<StoryView[] | null>(null);
   const [sources, setSources] = useState<SourceView[] | null>(null);
+  const [settings, setSettings] = useState<SettingsView | null>(null);
 
   const load = useCallback(() => {
     invoke<HomeView>("home")
@@ -83,6 +85,16 @@ export default function App() {
       .catch((error) => setProblem(String(error)));
   }, [showingSources, updatedAt]);
 
+  const showingSettings = place === "settings" && words === "";
+  const loadSettings = useCallback(() => {
+    invoke<SettingsView>("settings")
+      .then(setSettings)
+      .catch((error) => setProblem(String(error)));
+  }, []);
+  useEffect(() => {
+    if (showingSettings) loadSettings();
+  }, [showingSettings, loadSettings]);
+
   /** Changes a Story where it is shown, without waiting for the next fetch. */
   const change = useCallback((id: number, to: Partial<StoryView>) => {
     const apply = (list: StoryView[]) => list.map((story) => (story.id === id ? { ...story, ...to } : story));
@@ -114,6 +126,7 @@ export default function App() {
     return {
       all: all.length,
       beats: new Map(home?.beats.map((beat) => [beat.id, all.filter((story) => story.beats.includes(beat.id)).length])),
+      desks: new Map(home?.desks.map((desk) => [desk.id, all.filter((story) => story.desks.includes(desk.id)).length])),
       blindspots: all.filter((story) => story.blindspot !== null).length,
       saved: home?.stories.filter((story) => story.saved).length ?? 0,
     };
@@ -133,8 +146,7 @@ export default function App() {
     setQuery("");
     window.scrollTo(0, 0);
   };
-  const at = (to: Place) =>
-    words === "" && (typeof to === "string" ? place === to : typeof place !== "string" && place.beat === to.beat);
+  const at = (to: Place) => words === "" && JSON.stringify(place) === JSON.stringify(to);
   const link = (to: Place, name: string, total?: number) => (
     <li key={name}>
       <button type="button" aria-current={at(to) ? "page" : undefined} onClick={() => go(to)}>
@@ -167,6 +179,10 @@ export default function App() {
     key = "sources";
     title = "Sources";
     status = sources === null ? "" : sourcesStatus(sources);
+  } else if (place === "settings") {
+    key = "settings";
+    title = "Settings";
+    status = settings === null ? "" : settingsStatus(settings);
   } else if (place === "blindspots") {
     key = "blindspots";
     title = "Blindspots";
@@ -188,6 +204,13 @@ export default function App() {
         ? `Fetching ${sourceCount} for the first time. This takes a few minutes.`
         : `${count(shown.length)} open, from ${sourceCount}.${fetched(home, now)}`;
     empty = home.fetching ? "" : "No open Stories. Feeds are fetched while Bloodhound is open.";
+  } else if ("desk" in place) {
+    const desk = home.desks.find((candidate) => candidate.id === place.desk);
+    key = `desk ${place.desk}`;
+    title = desk?.name ?? "";
+    shown = home.stories.filter((story) => listed(story) && story.desks.includes(place.desk));
+    status = `${count(shown.length)} open, by the places their headlines name.${fetched(home, now)}`;
+    empty = `No open Stories name a place in ${title} right now.`;
   } else {
     const beat = home.beats.find((candidate) => candidate.id === place.beat);
     key = place.beat;
@@ -199,6 +222,8 @@ export default function App() {
   }
 
   const failing = home.failing.length;
+  /** A screen that is not a list of Stories. */
+  const plain = showingSources || showingSettings;
 
   return (
     <div className="app">
@@ -214,27 +239,35 @@ export default function App() {
         <nav aria-label="Lists">
           <ul>{link("all", "All Stories", counts.all)}</ul>
           <ul>{home.beats.map((beat) => link({ beat: beat.id }, beat.name, counts.beats.get(beat.id)))}</ul>
+          <ul>{home.desks.map((desk) => link({ desk: desk.id }, desk.name, counts.desks.get(desk.id)))}</ul>
           <ul>
             {link("blindspots", "Blindspots", counts.blindspots)}
             {link("saved", "Saved", counts.saved)}
           </ul>
-          <ul>{link("sources", "Sources")}</ul>
+          <ul>
+            {link("sources", "Sources")}
+            {link("settings", "Settings")}
+          </ul>
         </nav>
       </aside>
 
       <main>
-        <header className={showingSources ? "plain" : undefined}>
+        <header className={plain ? "plain" : undefined}>
           <div className="title">
             <h1>{title}</h1>
             <p className="meta">{status}</p>
           </div>
-          <button type="button" className="quiet" disabled={home.fetching} onClick={() => void invoke("refresh_now")}>
-            {home.fetching ? "Fetching…" : "Fetch now"}
-          </button>
-          {!showingSources && <BlocCodes blocs={home.blocs} />}
+          {!showingSettings && (
+            <button type="button" className="quiet" disabled={home.fetching} onClick={() => void invoke("refresh_now")}>
+              {home.fetching ? "Fetching…" : "Fetch now"}
+            </button>
+          )}
+          {!plain && <BlocCodes blocs={home.blocs} />}
         </header>
 
-        {showingSources ? (
+        {showingSettings ? (
+          settings && <Settings settings={settings} onChanged={loadSettings} />
+        ) : showingSources ? (
           sources && <Sources sources={sources} blocs={home.blocs} />
         ) : (
           <StoryList
@@ -249,7 +282,7 @@ export default function App() {
           />
         )}
 
-        {!showingSources && (
+        {!plain && (
           <footer>
             <ul className="legend">
               <li>

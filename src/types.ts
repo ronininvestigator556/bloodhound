@@ -43,6 +43,12 @@ export interface Beat {
   name: string;
 }
 
+/** Where in the world a Story happens. "Desk" is a working word. */
+export interface Desk {
+  id: string;
+  name: string;
+}
+
 export interface Stance {
   /** The Beat's name. */
   beat: string;
@@ -57,6 +63,8 @@ export interface StoryView {
   voices: Voice[];
   /** Ids of the Beats the Story is filed under. */
   beats: string[];
+  /** Ids of the Desks the Story sits at: where it happens. */
+  desks: string[];
   /** For a Blindspot: the id of the one Bloc covering it. */
   blindspot: string | null;
   saved: boolean;
@@ -74,6 +82,7 @@ export interface FailingSource {
 export interface HomeView {
   blocs: Bloc[];
   beats: Beat[];
+  desks: Desk[];
   /** Open Stories filed under a Beat, and every saved Story, ranked. */
   stories: StoryView[];
   /** Open Stories that fit no Beat. They are kept but not listed. */
@@ -98,4 +107,101 @@ export interface SourceView {
   /** What went wrong at each feed whose latest fetch failed. */
   errors: string[];
   articles_this_week: number;
+}
+
+// --- Briefings (src-tauri/src/briefing/mod.rs) -----------------------------
+
+/** Whether an Article reports something as having happened, or as what somebody says. */
+export type Kind = "event" | "claim";
+
+export interface Point {
+  kind: Kind;
+  /** For a claim: who makes it. */
+  who: string;
+  text: string;
+}
+
+/** An Article a Briefing was written from. */
+export interface ReadArticle {
+  /** The number the Briefing cites it by. */
+  number: number;
+  source_name: string;
+  /** A Bloc id, or "wires". */
+  bloc_id: string;
+  state_affiliated: boolean;
+  headline: string;
+  url: string;
+  /** "summary": the writer saw only the feed's summary, not the Article's text. */
+  seen: "full" | "summary";
+  points: Point[];
+}
+
+export interface Statement {
+  kind: Kind;
+  text: string;
+  /** Numbers of the Articles it rests on. */
+  articles: number[];
+}
+
+export interface Dispute {
+  question: string;
+  sides: { who: string; says: string; articles: number[] }[];
+}
+
+export interface CitedFigure {
+  figure: string;
+  /** Who gives the number according to the Article; empty if the Article gives it itself. */
+  who: string;
+  article: number;
+}
+
+export interface BriefingView {
+  writer: string;
+  written_at: number;
+  /** False while the disputes are still to come. */
+  finished: boolean;
+  /** How many Articles the Story had when the Briefing was written. */
+  article_count: number;
+  arrived_since: number;
+  articles: ReadArticle[];
+  overview: Statement[];
+  disputes: Dispute[];
+  figures: CitedFigure[];
+}
+
+export interface BriefingState {
+  briefing: BriefingView | null;
+  /** What the writer is doing, while it is writing this Story's Briefing. */
+  writing: string | null;
+  error: string | null;
+  /** False for a Story with one Article: there is nothing to compare. */
+  can_write: boolean;
+  /** Whether the writer is a model on this computer, which takes minutes. */
+  on_this_computer: boolean;
+}
+
+/** A model the paid Briefing writer can use. */
+export interface PaidModel {
+  id: string;
+  name: string;
+}
+
+/** A model Ollama has on this computer. */
+export interface LocalModel {
+  name: string;
+  /** About the memory the model holds while it writes. */
+  gigabytes: number;
+}
+
+/** What the Settings screen shows (SettingsView in lib.rs). */
+export interface SettingsView {
+  writer: "local" | "paid";
+  local_model: string;
+  /** The models Ollama has; null when Ollama is not running. */
+  local_models: LocalModel[] | null;
+  paid_model: string;
+  paid_models: PaidModel[];
+  paid_key_kept: boolean;
+  /** A model named when the app was started, which writes every Briefing. */
+  model_override: string | null;
 }
