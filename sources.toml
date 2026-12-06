@@ -10,6 +10,10 @@
 #   country, funder   the base facts; a Bloc is a grouping on top of them
 #   bloc              one of the Bloc ids below, or "wires" for a Wire
 #   state_affiliated  true when a government owns, funds or controls the Source
+#   lean              (optional) the Source's position in its own country's politics:
+#                     left, centre-left, centre, centre-right or right
+#   stances           (optional) the Source's standing interest in a Beat, by Beat id,
+#                     as in { crypto = "industry press", finance = "regulator" }
 #   feeds             news feeds only, English edition only; may be empty for a Wire
 #                     that publishes no feed and is seen only through Wire copy
 #   credits           (Wires only) the names other Sources use when crediting Wire copy
@@ -62,6 +66,7 @@ country = "United States"
 funder = "New York Times Company, Sulzberger family control"
 bloc = "united-states"
 state_affiliated = false
+lean = "centre-left"
 feeds = ["https://rss.nytimes.com/services/xml/rss/nyt/World.xml"]
 
 [[source]]
@@ -71,7 +76,361 @@ country = "United States"
 funder = "Fox Corporation, Murdoch family"
 bloc = "united-states"
 state_affiliated = false
+lean = "right"
 feeds = ["https://moxie.foxnews.com/google-publisher/world.xml"]
+
+[[source]]
+id = "wsj"
+name = "The Wall Street Journal"
+country = "United States"
+funder = "News Corp (Murdoch family)"
+bloc = "united-states"
+state_affiliated = false
+lean = "centre-right"
+stances = { finance = "financial press" }
+feeds = ["https://feeds.content.dowjones.io/public/rss/RSSWorldNews", "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain"]
+
+[[source]]
+id = "washington-post"
+name = "The Washington Post"
+country = "United States"
+funder = "Jeff Bezos"
+bloc = "united-states"
+state_affiliated = false
+lean = "centre-left"
+feeds = ["https://feeds.washingtonpost.com/rss/world"]
+
+[[source]]
+id = "npr"
+name = "NPR"
+country = "United States"
+funder = "Member stations, sponsors and listener donations"
+bloc = "united-states"
+state_affiliated = false
+lean = "centre-left"
+feeds = ["https://feeds.npr.org/1004/rss.xml"]
+
+[[source]]
+id = "politico"
+name = "Politico"
+country = "United States"
+funder = "Axel Springer (Germany)"
+bloc = "united-states"
+state_affiliated = false
+lean = "centre"
+feeds = ["https://rss.politico.com/defense.xml", "https://rss.politico.com/energy.xml"]
+
+[[source]]
+id = "the-hill"
+name = "The Hill"
+country = "United States"
+funder = "Nexstar Media Group"
+bloc = "united-states"
+state_affiliated = false
+lean = "centre"
+feeds = ["https://thehill.com/policy/international/feed/", "https://thehill.com/policy/defense/feed/"]
+
+[[source]]
+id = "the-intercept"
+name = "The Intercept"
+country = "United States"
+funder = "Non-profit, reader donations"
+bloc = "united-states"
+state_affiliated = false
+lean = "left"
+feeds = ["https://theintercept.com/feed/?lang=en"]
+
+[[source]]
+id = "rfe-rl"
+name = "Radio Free Europe/Radio Liberty"
+country = "United States (based in Prague)"
+funder = "US Congress grant"
+bloc = "united-states"
+state_affiliated = true
+feeds = ["https://www.rferl.org/api/epiqq"]
+
+[[source]]
+id = "foreign-policy"
+name = "Foreign Policy"
+country = "United States"
+funder = "Graham Holdings"
+bloc = "united-states"
+state_affiliated = false
+lean = "centre"
+feeds = ["https://foreignpolicy.com/feed/"]
+
+[[source]]
+id = "al-monitor"
+name = "Al-Monitor"
+country = "United States"
+funder = "Jamal Daniel (private)"
+bloc = "united-states"
+state_affiliated = false
+feeds = ["https://www.al-monitor.com/rss"]
+
+[[source]]
+id = "bloomberg"
+name = "Bloomberg"
+country = "United States"
+funder = "Michael Bloomberg"
+bloc = "united-states"
+state_affiliated = false
+lean = "centre"
+stances = { finance = "financial press" }
+feeds = ["https://feeds.bloomberg.com/markets/news.rss", "https://feeds.bloomberg.com/politics/news.rss", "https://feeds.bloomberg.com/technology/news.rss"]
+
+[[source]]
+id = "cnbc"
+name = "CNBC"
+country = "United States"
+funder = "Versant (spun out of Comcast)"
+bloc = "united-states"
+state_affiliated = false
+lean = "centre"
+stances = { finance = "financial press" }
+feeds = ["https://www.cnbc.com/id/100727362/device/rss/rss.html", "https://www.cnbc.com/id/10000664/device/rss/rss.html"]
+
+[[source]]
+id = "zerohedge"
+name = "ZeroHedge"
+country = "United States"
+funder = "ABC Media (private, pseudonymous authors)"
+bloc = "united-states"
+state_affiliated = false
+lean = "right"
+stances = { finance = "critic of central banks" }
+feeds = ["https://feeds.feedburner.com/zerohedge/feed"]
+
+[[source]]
+id = "federal-reserve"
+name = "Federal Reserve"
+country = "United States"
+funder = "US central bank"
+bloc = "united-states"
+state_affiliated = true
+stances = { finance = "regulator" }
+feeds = ["https://www.federalreserve.gov/feeds/press_all.xml"]
+
+[[source]]
+id = "sec"
+name = "US Securities and Exchange Commission"
+country = "United States"
+funder = "US government agency"
+bloc = "united-states"
+state_affiliated = true
+stances = { finance = "regulator", crypto = "regulator" }
+feeds = ["https://www.sec.gov/news/pressreleases.rss"]
+
+[[source]]
+id = "defense-news"
+name = "Defense News"
+country = "United States"
+funder = "Sightline Media Group (Regent)"
+bloc = "united-states"
+state_affiliated = false
+stances = { military = "trade press" }
+feeds = ["https://www.defensenews.com/arc/outboundfeeds/rss/?outputType=xml"]
+
+[[source]]
+id = "breaking-defense"
+name = "Breaking Defense"
+country = "United States"
+funder = "Breaking Media"
+bloc = "united-states"
+state_affiliated = false
+stances = { military = "trade press" }
+feeds = ["https://breakingdefense.com/feed/"]
+
+[[source]]
+id = "the-war-zone"
+name = "The War Zone"
+country = "United States"
+funder = "Recurrent Ventures"
+bloc = "united-states"
+state_affiliated = false
+stances = { military = "trade press" }
+feeds = ["https://www.twz.com/feed"]
+
+[[source]]
+id = "techcrunch"
+name = "TechCrunch"
+country = "United States"
+funder = "Regent (private equity)"
+bloc = "united-states"
+state_affiliated = false
+stances = { tech = "industry press", ai = "industry press" }
+feeds = ["https://techcrunch.com/feed/"]
+
+[[source]]
+id = "ars-technica"
+name = "Ars Technica"
+country = "United States"
+funder = "Conde Nast"
+bloc = "united-states"
+state_affiliated = false
+stances = { tech = "technical press" }
+feeds = ["https://feeds.arstechnica.com/arstechnica/index"]
+
+[[source]]
+id = "wired"
+name = "Wired"
+country = "United States"
+funder = "Conde Nast"
+bloc = "united-states"
+state_affiliated = false
+lean = "centre-left"
+stances = { tech = "magazine" }
+feeds = ["https://www.wired.com/feed/rss"]
+
+[[source]]
+id = "mit-technology-review"
+name = "MIT Technology Review"
+country = "United States"
+funder = "Massachusetts Institute of Technology"
+bloc = "united-states"
+state_affiliated = false
+stances = { tech = "university-owned magazine", ai = "university-owned magazine" }
+feeds = ["https://www.technologyreview.com/feed/"]
+
+[[source]]
+id = "404-media"
+name = "404 Media"
+country = "United States"
+funder = "Owned by its journalists, reader subscriptions"
+bloc = "united-states"
+state_affiliated = false
+stances = { tech = "critic", ai = "critic" }
+feeds = ["https://www.404media.co/rss/"]
+
+[[source]]
+id = "rest-of-world"
+name = "Rest of World"
+country = "United States"
+funder = "Non-profit funded by Sophie Schmidt"
+bloc = "united-states"
+state_affiliated = false
+stances = { tech = "reports on tech outside the West" }
+feeds = ["https://restofworld.org/feed/latest/"]
+
+[[source]]
+id = "openai"
+name = "OpenAI"
+country = "United States"
+funder = "OpenAI (the company itself)"
+bloc = "united-states"
+state_affiliated = false
+stances = { ai = "AI company" }
+feeds = ["https://openai.com/news/rss.xml"]
+
+[[source]]
+id = "coindesk"
+name = "CoinDesk"
+country = "United States"
+funder = "Bullish (crypto exchange)"
+bloc = "united-states"
+state_affiliated = false
+stances = { crypto = "industry press" }
+feeds = ["https://www.coindesk.com/arc/outboundfeeds/rss/"]
+
+[[source]]
+id = "cointelegraph"
+name = "Cointelegraph"
+country = "United States"
+funder = "Privately owned"
+bloc = "united-states"
+state_affiliated = false
+stances = { crypto = "industry press" }
+feeds = ["https://cointelegraph.com/rss"]
+
+[[source]]
+id = "decrypt"
+name = "Decrypt"
+country = "United States"
+funder = "Privately owned (spun out of ConsenSys)"
+bloc = "united-states"
+state_affiliated = false
+stances = { crypto = "industry press" }
+feeds = ["https://decrypt.co/feed"]
+
+[[source]]
+id = "the-block"
+name = "The Block"
+country = "United States"
+funder = "Foresight Ventures (crypto investor)"
+bloc = "united-states"
+state_affiliated = false
+stances = { crypto = "industry press" }
+feeds = ["https://www.theblock.co/rss.xml"]
+
+[[source]]
+id = "web3-is-going-great"
+name = "Web3 Is Going Just Great"
+country = "United States"
+funder = "Molly White, reader donations"
+bloc = "united-states"
+state_affiliated = false
+stances = { crypto = "critic" }
+feeds = ["https://www.web3isgoinggreat.com/feed.xml"]
+
+[[source]]
+id = "rigzone"
+name = "Rigzone"
+country = "United States"
+funder = "Privately owned"
+bloc = "united-states"
+state_affiliated = false
+stances = { energy = "oil and gas industry press" }
+feeds = ["https://www.rigzone.com/news/rss/rigzone_latest.aspx"]
+
+[[source]]
+id = "canary-media"
+name = "Canary Media"
+country = "United States"
+funder = "Non-profit, foundation grants"
+bloc = "united-states"
+state_affiliated = false
+stances = { energy = "clean-energy advocate" }
+feeds = ["https://www.canarymedia.com/rss.rss"]
+
+[[source]]
+id = "eia"
+name = "US Energy Information Administration"
+country = "United States"
+funder = "US government agency"
+bloc = "united-states"
+state_affiliated = true
+stances = { energy = "government statistics" }
+feeds = ["https://www.eia.gov/rss/todayinenergy.xml"]
+
+[[source]]
+id = "farm-progress"
+name = "Farm Progress"
+country = "United States"
+funder = "Informa"
+bloc = "united-states"
+state_affiliated = false
+stances = { farming = "farm press" }
+feeds = ["https://www.farmprogress.com/rss.xml"]
+
+[[source]]
+id = "agri-pulse"
+name = "Agri-Pulse"
+country = "United States"
+funder = "Privately owned"
+bloc = "united-states"
+state_affiliated = false
+stances = { farming = "farm policy press" }
+feeds = ["https://www.agri-pulse.com/rss/articles"]
+
+[[source]]
+id = "usda"
+name = "US Department of Agriculture"
+country = "United States"
+funder = "US government department"
+bloc = "united-states"
+state_affiliated = true
+stances = { farming = "regulator" }
+feeds = ["https://www.usda.gov/rss/latest-releases.xml"]
 
 # --- Europe --------------------------------------------------------------
 
@@ -82,6 +441,7 @@ country = "United Kingdom"
 funder = "Licence fee paid by households"
 bloc = "europe"
 state_affiliated = false
+lean = "centre"
 feeds = ["https://feeds.bbci.co.uk/news/world/rss.xml"]
 
 [[source]]
@@ -91,6 +451,7 @@ country = "United Kingdom"
 funder = "Scott Trust"
 bloc = "europe"
 state_affiliated = false
+lean = "centre-left"
 feeds = ["https://www.theguardian.com/world/rss"]
 
 [[source]]
@@ -101,6 +462,238 @@ funder = "German federal budget"
 bloc = "europe"
 state_affiliated = true
 feeds = ["https://rss.dw.com/rdf/rss-en-all"]
+
+[[source]]
+id = "protos"
+name = "Protos"
+country = "United Kingdom"
+funder = "Privately owned"
+bloc = "europe"
+state_affiliated = false
+stances = { crypto = "critic" }
+feeds = ["https://protos.com/feed/"]
+
+[[source]]
+id = "ft"
+name = "Financial Times"
+country = "United Kingdom"
+funder = "Nikkei (Japan)"
+bloc = "europe"
+state_affiliated = false
+lean = "centre"
+stances = { finance = "financial press" }
+feeds = ["https://www.ft.com/world?format=rss", "https://www.ft.com/markets?format=rss"]
+
+[[source]]
+id = "the-economist"
+name = "The Economist"
+country = "United Kingdom"
+funder = "Exor (Agnelli family) and other shareholders"
+bloc = "europe"
+state_affiliated = false
+lean = "centre"
+stances = { finance = "financial press" }
+feeds = ["https://www.economist.com/international/rss.xml", "https://www.economist.com/finance-and-economics/rss.xml"]
+
+[[source]]
+id = "sky-news"
+name = "Sky News"
+country = "United Kingdom"
+funder = "Comcast"
+bloc = "europe"
+state_affiliated = false
+lean = "centre"
+feeds = ["https://feeds.skynews.com/feeds/rss/world.xml"]
+
+[[source]]
+id = "france-24"
+name = "France 24"
+country = "France"
+funder = "French government (France Medias Monde)"
+bloc = "europe"
+state_affiliated = true
+feeds = ["https://www.france24.com/en/rss"]
+
+[[source]]
+id = "le-monde"
+name = "Le Monde"
+country = "France"
+funder = "Le Monde Group (Niel, Kretinsky and staff)"
+bloc = "europe"
+state_affiliated = false
+lean = "centre-left"
+feeds = ["https://www.lemonde.fr/en/rss/une.xml"]
+
+[[source]]
+id = "euronews"
+name = "Euronews"
+country = "France / Belgium"
+funder = "Alpac Capital (Portugal)"
+bloc = "europe"
+state_affiliated = false
+lean = "centre"
+feeds = ["https://www.euronews.com/rss?format=mrss&level=theme&name=news"]
+
+[[source]]
+id = "politico-europe"
+name = "Politico Europe"
+country = "Belgium"
+funder = "Axel Springer (Germany)"
+bloc = "europe"
+state_affiliated = false
+lean = "centre"
+feeds = ["https://www.politico.eu/feed/"]
+
+[[source]]
+id = "euractiv"
+name = "Euractiv"
+country = "Belgium"
+funder = "Mediahuis"
+bloc = "europe"
+state_affiliated = false
+lean = "centre"
+stances = { farming = "EU policy press" }
+feeds = ["https://www.euractiv.com/feed/", "https://www.euractiv.com/sections/agriculture-food/feed/"]
+
+[[source]]
+id = "el-pais"
+name = "El Pais"
+country = "Spain"
+funder = "Prisa"
+bloc = "europe"
+state_affiliated = false
+lean = "centre-left"
+feeds = ["https://feeds.elpais.com/mrss-s/pages/ep/site/english.elpais.com/portada"]
+
+[[source]]
+id = "hungary-today"
+name = "Hungary Today"
+country = "Hungary"
+funder = "Foundation close to the Hungarian government"
+bloc = "europe"
+state_affiliated = true
+lean = "right"
+feeds = ["https://hungarytoday.hu/feed/"]
+
+[[source]]
+id = "meduza"
+name = "Meduza"
+country = "Latvia (Russian journalists in exile)"
+funder = "Reader donations"
+bloc = "europe"
+state_affiliated = false
+stances = { geopolitics = "Russian exile press" }
+feeds = ["https://meduza.io/rss/en/all"]
+
+[[source]]
+id = "the-moscow-times"
+name = "The Moscow Times"
+country = "Netherlands (Russian journalists in exile)"
+funder = "Derk Sauer's foundation, grants and donations"
+bloc = "europe"
+state_affiliated = false
+stances = { geopolitics = "Russian exile press" }
+feeds = ["https://www.themoscowtimes.com/rss/news"]
+
+[[source]]
+id = "the-register"
+name = "The Register"
+country = "United Kingdom"
+funder = "Situation Publishing"
+bloc = "europe"
+state_affiliated = false
+stances = { tech = "technical press" }
+feeds = ["https://www.theregister.com/headlines.atom"]
+
+[[source]]
+id = "the-decoder"
+name = "The Decoder"
+country = "Germany"
+funder = "Deep Content (private)"
+bloc = "europe"
+state_affiliated = false
+stances = { ai = "industry press" }
+feeds = ["https://the-decoder.com/feed/"]
+
+[[source]]
+id = "ecb"
+name = "European Central Bank"
+country = "European Union"
+funder = "EU central bank"
+bloc = "europe"
+state_affiliated = true
+stances = { finance = "regulator" }
+feeds = ["https://www.ecb.europa.eu/rss/press.html"]
+
+[[source]]
+id = "oilprice"
+name = "OilPrice.com"
+country = "United Kingdom"
+funder = "Privately owned"
+bloc = "europe"
+state_affiliated = false
+stances = { energy = "oil and gas industry press" }
+feeds = ["https://oilprice.com/rss/main"]
+
+[[source]]
+id = "world-nuclear-news"
+name = "World Nuclear News"
+country = "United Kingdom"
+funder = "World Nuclear Association (industry body)"
+bloc = "europe"
+state_affiliated = false
+stances = { energy = "nuclear industry body" }
+feeds = ["https://www.world-nuclear-news.org/rss"]
+
+[[source]]
+id = "carbon-brief"
+name = "Carbon Brief"
+country = "United Kingdom"
+funder = "European Climate Foundation"
+bloc = "europe"
+state_affiliated = false
+stances = { energy = "climate-policy advocate" }
+feeds = ["https://www.carbonbrief.org/feed/"]
+
+[[source]]
+id = "naval-news"
+name = "Naval News"
+country = "France"
+funder = "Privately owned"
+bloc = "europe"
+state_affiliated = false
+stances = { military = "trade press" }
+feeds = ["https://www.navalnews.com/feed/"]
+
+[[source]]
+id = "agriland"
+name = "Agriland"
+country = "Ireland"
+funder = "Privately owned"
+bloc = "europe"
+state_affiliated = false
+stances = { farming = "farm press" }
+feeds = ["https://www.agriland.ie/feed/"]
+
+[[source]]
+id = "fao"
+name = "Food and Agriculture Organization"
+country = "International (based in Rome)"
+funder = "UN member states"
+bloc = "europe"
+state_affiliated = false
+stances = { farming = "UN agency" }
+feeds = ["https://www.fao.org/feeds/fao-newsroom-rss"]
+
+[[source]]
+id = "defence24"
+name = "Defence24"
+country = "Poland"
+funder = "Privately owned"
+bloc = "europe"
+state_affiliated = false
+stances = { military = "trade press" }
+feeds = ["https://defence24.com/_rss"]
 
 # --- Russia --------------------------------------------------------------
 
@@ -122,6 +715,25 @@ bloc = "russia"
 state_affiliated = true
 feeds = ["https://www.rt.com/rss/news/"]
 
+[[source]]
+id = "sputnik"
+name = "Sputnik"
+country = "Russia"
+funder = "Russian government (Rossiya Segodnya)"
+bloc = "russia"
+state_affiliated = true
+feeds = ["https://sputnikglobe.com/export/rss2/archive/index.xml"]
+
+[[source]]
+id = "kremlin"
+name = "Kremlin"
+country = "Russia"
+funder = "Office of the Russian president"
+bloc = "russia"
+state_affiliated = true
+stances = { geopolitics = "the government itself" }
+feeds = ["http://en.kremlin.ru/events/president/news/feed"]
+
 # --- Ukraine -------------------------------------------------------------
 
 [[source]]
@@ -133,9 +745,55 @@ bloc = "ukraine"
 state_affiliated = false
 feeds = ["https://kyivindependent.com/news-archive/rss/"]
 
+[[source]]
+id = "ukrinform"
+name = "Ukrinform"
+country = "Ukraine"
+funder = "Ukrainian government"
+bloc = "ukraine"
+state_affiliated = true
+feeds = ["https://www.ukrinform.net/rss/block-lastnews"]
+
+[[source]]
+id = "ukrainska-pravda"
+name = "Ukrainska Pravda"
+country = "Ukraine"
+funder = "Tomas Fiala (Dragon Capital)"
+bloc = "ukraine"
+state_affiliated = false
+feeds = ["https://www.pravda.com.ua/eng/rss/"]
+
+[[source]]
+id = "kyiv-post"
+name = "Kyiv Post"
+country = "Ukraine"
+funder = "Adnan Kivan's family"
+bloc = "ukraine"
+state_affiliated = false
+feeds = ["https://www.kyivpost.com/feed"]
+
+[[source]]
+id = "euromaidan-press"
+name = "Euromaidan Press"
+country = "Ukraine"
+funder = "Non-profit, donations and grants"
+bloc = "ukraine"
+state_affiliated = false
+feeds = ["https://euromaidanpress.com/feed/"]
+
+[[source]]
+id = "interfax-ukraine"
+name = "Interfax-Ukraine"
+country = "Ukraine"
+funder = "Privately owned"
+bloc = "ukraine"
+state_affiliated = false
+feeds = ["https://en.interfax.com.ua/news/last.rss"]
+
 # --- China ---------------------------------------------------------------
-# Xinhua, China Daily and Global Times have no usable English feed (checked
-# 2026-12-04). SCMP is Hong Kong-based; the owner placed it in this Bloc.
+# Xinhua, China Daily, Global Times and People's Daily have no usable English
+# feed (checked 2026-12-06). SCMP is Hong Kong-based; the owner placed it in
+# this Bloc.
 
 [[source]]
 id = "cgtn"
@@ -155,6 +813,53 @@ bloc = "china"
 state_affiliated = false
 feeds = ["https://www.scmp.com/rss/91/feed"]
 
+[[source]]
+id = "ecns"
+name = "China News Service (ECNS)"
+country = "China"
+funder = "Chinese government"
+bloc = "china"
+state_affiliated = true
+feeds = ["https://www.ecns.cn/rss/rss.xml"]
+
+[[source]]
+id = "technode"
+name = "TechNode"
+country = "China"
+funder = "Privately owned"
+bloc = "china"
+state_affiliated = false
+stances = { tech = "industry press" }
+feeds = ["https://technode.com/feed/"]
+
+[[source]]
+id = "pandaily"
+name = "Pandaily"
+country = "China"
+funder = "Privately owned"
+bloc = "china"
+state_affiliated = false
+stances = { tech = "industry press" }
+feeds = ["https://pandaily.com/feed/"]
+
+[[source]]
+id = "hkfp"
+name = "Hong Kong Free Press"
+country = "Hong Kong"
+funder = "Non-profit, reader donations"
+bloc = "china"
+state_affiliated = false
+feeds = ["https://hongkongfp.com/feed/"]
+
+[[source]]
+id = "asia-times"
+name = "Asia Times"
+country = "Hong Kong"
+funder = "Privately owned"
+bloc = "china"
+state_affiliated = false
+feeds = ["https://asiatimes.com/feed/"]
+
 # --- Israel --------------------------------------------------------------
 
 [[source]]
@@ -164,7 +869,48 @@ country = "Israel"
 funder = "Private owners"
 bloc = "israel"
 state_affiliated = false
+lean = "centre"
 feeds = ["https://www.timesofisrael.com/feed/"]
+
+[[source]]
+id = "jerusalem-post"
+name = "The Jerusalem Post"
+country = "Israel"
+funder = "Eli Azur"
+bloc = "israel"
+state_affiliated = false
+lean = "centre-right"
+feeds = ["https://www.jpost.com/rss/rssfeedsfrontpage.aspx"]
+
+[[source]]
+id = "haaretz"
+name = "Haaretz"
+country = "Israel"
+funder = "Schocken family"
+bloc = "israel"
+state_affiliated = false
+lean = "left"
+feeds = ["https://www.haaretz.com/srv/haaretz-latest-headlines"]
+
+[[source]]
+id = "ynetnews"
+name = "Ynetnews"
+country = "Israel"
+funder = "Yedioth Ahronoth (Mozes family)"
+bloc = "israel"
+state_affiliated = false
+lean = "centre"
+feeds = ["https://www.ynet.co.il/Integration/StoryRss3082.xml"]
+
+[[source]]
+id = "israel-hayom"
+name = "Israel Hayom"
+country = "Israel"
+funder = "Adelson family"
+bloc = "israel"
+state_affiliated = false
+lean = "right"
+feeds = ["https://www.israelhayom.com/feed/"]
 
 # --- Iran ----------------------------------------------------------------
 
@@ -177,6 +923,34 @@ bloc = "iran"
 state_affiliated = true
 feeds = ["https://en.irna.ir/rss"]
 
+[[source]]
+id = "tehran-times"
+name = "Tehran Times"
+country = "Iran"
+funder = "Islamic Ideology Dissemination Organization (state)"
+bloc = "iran"
+state_affiliated = true
+feeds = ["https://www.tehrantimes.com/rss"]
+
+[[source]]
+id = "mehr"
+name = "Mehr News Agency"
+country = "Iran"
+funder = "Islamic Ideology Dissemination Organization (state)"
+bloc = "iran"
+state_affiliated = true
+feeds = ["https://en.mehrnews.com/rss"]
+
+[[source]]
+id = "shana"
+name = "Shana"
+country = "Iran"
+funder = "Iranian oil ministry"
+bloc = "iran"
+state_affiliated = true
+stances = { energy = "oil ministry's own outlet" }
+feeds = ["https://en.shana.ir/rss"]
+
 # --- Qatar-backed --------------------------------------------------------
 
 [[source]]
@@ -187,6 +961,33 @@ funder = "Qatari government"
 bloc = "qatar-backed"
 state_affiliated = true
 feeds = ["https://www.aljazeera.com/xml/rss/all.xml"]
+
+[[source]]
+id = "middle-east-eye"
+name = "Middle East Eye"
+country = "United Kingdom"
+funder = "Privately owned, reported Qatari links"
+bloc = "qatar-backed"
+state_affiliated = false
+feeds = ["https://www.middleeasteye.net/rss"]
+
+[[source]]
+id = "the-new-arab"
+name = "The New Arab"
+country = "United Kingdom"
+funder = "Fadaat Media (Qatari)"
+bloc = "qatar-backed"
+state_affiliated = false
+feeds = ["https://www.newarab.com/rss"]
+
+[[source]]
+id = "doha-news"
+name = "Doha News"
+country = "Qatar"
+funder = "Privately owned"
+bloc = "qatar-backed"
+state_affiliated = false
+feeds = ["https://dohanews.co/feed/"]
 
 # --- Saudi and UAE-backed ------------------------------------------------
 
@@ -217,6 +1018,52 @@ bloc = "saudi-uae-backed"
 state_affiliated = true
 feeds = ["https://www.thenationalnews.com/arc/outboundfeeds/rss/category/news/?outputType=xml"]
 
+[[source]]
+id = "iran-international"
+name = "Iran International"
+country = "United Kingdom"
+funder = "Volant Media, Saudi-linked investors"
+bloc = "saudi-uae-backed"
+state_affiliated = false
+stances = { geopolitics = "Iranian opposition press" }
+feeds = ["https://www.iranintl.com/en/feed"]
+
+[[source]]
+id = "asharq-al-awsat"
+name = "Asharq Al-Awsat"
+country = "Saudi Arabia (based in London)"
+funder = "SRMG, tied to the Saudi royal family"
+bloc = "saudi-uae-backed"
+state_affiliated = true
+feeds = ["https://english.aawsat.com/feed"]
+
+[[source]]
+id = "gulf-news"
+name = "Gulf News"
+country = "United Arab Emirates"
+funder = "Al Nisr Publishing (private)"
+bloc = "saudi-uae-backed"
+state_affiliated = false
+feeds = ["https://gulfnews.com/feed"]
+
+[[source]]
+id = "khaleej-times"
+name = "Khaleej Times"
+country = "United Arab Emirates"
+funder = "Galadari Brothers, part state-owned"
+bloc = "saudi-uae-backed"
+state_affiliated = false
+feeds = ["https://www.khaleejtimes.com/stories.rss"]
+
+[[source]]
+id = "saudi-gazette"
+name = "Saudi Gazette"
+country = "Saudi Arabia"
+funder = "Okaz Organization"
+bloc = "saudi-uae-backed"
+state_affiliated = false
+feeds = ["https://saudigazette.com.sa/rssFeed/74"]
+
 # --- India ---------------------------------------------------------------
 
 [[source]]
@@ -226,7 +1073,122 @@ country = "India"
 funder = "Kasturi family"
 bloc = "india"
 state_affiliated = false
+lean = "centre-left"
 feeds = ["https://www.thehindu.com/news/international/feeder/default.rss"]
+
+[[source]]
+id = "times-of-india"
+name = "The Times of India"
+country = "India"
+funder = "Bennett Coleman (Jain family)"
+bloc = "india"
+state_affiliated = false
+lean = "centre-right"
+feeds = ["https://timesofindia.indiatimes.com/rssfeeds/296589292.cms"]
+
+[[source]]
+id = "indian-express"
+name = "The Indian Express"
+country = "India"
+funder = "Indian Express Group (Goenka family)"
+bloc = "india"
+state_affiliated = false
+lean = "centre"
+feeds = ["https://indianexpress.com/section/world/feed/"]
+
+[[source]]
+id = "ndtv"
+name = "NDTV"
+country = "India"
+funder = "Adani Group"
+bloc = "india"
+state_affiliated = false
+lean = "centre-right"
+feeds = ["https://feeds.feedburner.com/ndtvnews-world-news"]
+
+[[source]]
+id = "the-wire"
+name = "The Wire"
+country = "India"
+funder = "Non-profit foundation, reader donations"
+bloc = "india"
+state_affiliated = false
+lean = "left"
+stances = { geopolitics = "critic of the Modi government" }
+feeds = ["https://cms.thewire.in/feed/"]
+
+[[source]]
+id = "economic-times"
+name = "The Economic Times"
+country = "India"
+funder = "Bennett Coleman (Jain family)"
+bloc = "india"
+state_affiliated = false
+lean = "centre-right"
+stances = { finance = "financial press" }
+feeds = ["https://economictimes.indiatimes.com/rssfeedstopstories.cms"]
+
+[[source]]
+id = "mint"
+name = "Mint"
+country = "India"
+funder = "HT Media (Bhartia family)"
+bloc = "india"
+state_affiliated = false
+lean = "centre"
+stances = { finance = "financial press" }
+feeds = ["https://www.livemint.com/rss/markets"]
+
+[[source]]
+id = "business-standard"
+name = "Business Standard"
+country = "India"
+funder = "Kotak family"
+bloc = "india"
+state_affiliated = false
+lean = "centre"
+stances = { finance = "financial press" }
+feeds = ["https://www.business-standard.com/rss/home_page_top_stories.rss"]
+
+[[source]]
+id = "eurasian-times"
+name = "The EurAsian Times"
+country = "India"
+funder = "Privately owned"
+bloc = "india"
+state_affiliated = false
+stances = { military = "defence press" }
+feeds = ["https://www.eurasiantimes.com/feed/"]
+
+[[source]]
+id = "analytics-india"
+name = "Analytics India Magazine"
+country = "India"
+funder = "Privately owned"
+bloc = "india"
+state_affiliated = false
+stances = { ai = "industry press" }
+feeds = ["https://analyticsindiamag.com/feed/"]
+
+[[source]]
+id = "et-energyworld"
+name = "ET EnergyWorld"
+country = "India"
+funder = "Bennett Coleman (Jain family)"
+bloc = "india"
+state_affiliated = false
+stances = { energy = "industry press" }
+feeds = ["https://energy.economictimes.indiatimes.com/rss/topstories"]
+
+[[source]]
+id = "businessline-agri"
+name = "The Hindu BusinessLine"
+country = "India"
+funder = "The Hindu Group (Kasturi family)"
+bloc = "india"
+state_affiliated = false
+stances = { farming = "agri-business press", finance = "financial press" }
+feeds = ["https://www.thehindubusinessline.com/economy/agri-business/feeder/default.rss", "https://www.thehindubusinessline.com/markets/feeder/default.rss"]
 
 # --- Asia-Pacific --------------------------------------------------------
 
@@ -257,6 +1219,97 @@ bloc = "asia-pacific"
 state_affiliated = true
 feeds = ["https://www.abc.net.au/news/feed/51120/rss.xml"]
 
+[[source]]
+id = "nikkei-asia"
+name = "Nikkei Asia"
+country = "Japan"
+funder = "Nikkei Inc (employee-owned)"
+bloc = "asia-pacific"
+state_affiliated = false
+lean = "centre"
+stances = { finance = "financial press" }
+feeds = ["https://asia.nikkei.com/rss/feed/nar"]
+
+[[source]]
+id = "korea-herald"
+name = "The Korea Herald"
+country = "South Korea"
+funder = "Herald Corporation (Jungheung Group)"
+bloc = "asia-pacific"
+state_affiliated = false
+lean = "centre-right"
+feeds = ["https://www.koreaherald.com/rss/newsAll"]
+
+[[source]]
+id = "focus-taiwan"
+name = "Focus Taiwan (CNA)"
+country = "Taiwan"
+funder = "Taiwanese government"
+bloc = "asia-pacific"
+state_affiliated = true
+feeds = ["https://feeds.feedburner.com/rsscna/engnews"]
+
+[[source]]
+id = "digitimes"
+name = "DigiTimes"
+country = "Taiwan"
+funder = "Privately owned"
+bloc = "asia-pacific"
+state_affiliated = false
+stances = { tech = "semiconductor trade press" }
+feeds = ["https://www.digitimes.com/rss/daily.xml"]
+
+[[source]]
+id = "smh"
+name = "The Sydney Morning Herald"
+country = "Australia"
+funder = "Nine Entertainment"
+bloc = "asia-pacific"
+state_affiliated = false
+lean = "centre-left"
+feeds = ["https://www.smh.com.au/rss/world.xml"]
+
+[[source]]
+id = "afr"
+name = "Australian Financial Review"
+country = "Australia"
+funder = "Nine Entertainment"
+bloc = "asia-pacific"
+state_affiliated = false
+lean = "centre-right"
+stances = { finance = "financial press" }
+feeds = ["https://www.afr.com/rss/feed.xml"]
+
+[[source]]
+id = "reneweconomy"
+name = "RenewEconomy"
+country = "Australia"
+funder = "Privately owned"
+bloc = "asia-pacific"
+state_affiliated = false
+stances = { energy = "clean-energy advocate" }
+feeds = ["https://reneweconomy.com.au/feed/"]
+
+[[source]]
+id = "grain-central"
+name = "Grain Central"
+country = "Australia"
+funder = "Privately owned"
+bloc = "asia-pacific"
+state_affiliated = false
+stances = { farming = "grain trade press" }
+feeds = ["https://www.graincentral.com/feed/"]
+
+[[source]]
+id = "beef-central"
+name = "Beef Central"
+country = "Australia"
+funder = "Privately owned"
+bloc = "asia-pacific"
+state_affiliated = false
+stances = { farming = "livestock trade press" }
+feeds = ["https://www.beefcentral.com/feed/"]
+
 # --- Rest of world -------------------------------------------------------
 
 [[source]]
@@ -285,3 +1338,171 @@ funder = "Private"
 bloc = "rest-of-world"
 state_affiliated = false
 feeds = ["https://en.mercopress.com/rss/"]
+
+[[source]]
+id = "daily-sabah"
+name = "Daily Sabah"
+country = "Turkey"
+funder = "Turkuvaz Media (close to the government)"
+bloc = "rest-of-world"
+state_affiliated = false
+lean = "right"
+feeds = ["https://www.dailysabah.com/rssFeed/world"]
+
+[[source]]
+id = "straits-times"
+name = "The Straits Times"
+country = "Singapore"
+funder = "SPH Media Trust (state-funded)"
+bloc = "rest-of-world"
+state_affiliated = true
+feeds = ["https://www.straitstimes.com/news/world/rss.xml", "https://www.straitstimes.com/news/asia/rss.xml"]
+
+[[source]]
+id = "cna"
+name = "CNA"
+country = "Singapore"
+funder = "Mediacorp (Temasek, state-owned)"
+bloc = "rest-of-world"
+state_affiliated = true
+feeds = ["https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=6311", "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=6511"]
+
+[[source]]
+id = "jakarta-post"
+name = "The Jakarta Post"
+country = "Indonesia"
+funder = "Privately owned (Kompas, Tempo and others)"
+bloc = "rest-of-world"
+state_affiliated = false
+feeds = ["https://rss.thejakartapost.com/home"]
+
+[[source]]
+id = "vnexpress"
+name = "VnExpress International"
+country = "Vietnam"
+funder = "FPT, under the science ministry"
+bloc = "rest-of-world"
+state_affiliated = true
+feeds = ["https://e.vnexpress.net/rss/news.rss"]
+
+[[source]]
+id = "rappler"
+name = "Rappler"
+country = "Philippines"
+funder = "Rappler Holdings, journalists and investors"
+bloc = "rest-of-world"
+state_affiliated = false
+feeds = ["https://www.rappler.com/feed/"]
+
+[[source]]
+id = "express-tribune"
+name = "The Express Tribune"
+country = "Pakistan"
+funder = "Lakson Group"
+bloc = "rest-of-world"
+state_affiliated = false
+feeds = ["https://tribune.com.pk/feed/home"]
+
+[[source]]
+id = "daily-news-egypt"
+name = "Daily News Egypt"
+country = "Egypt"
+funder = "Privately owned"
+bloc = "rest-of-world"
+state_affiliated = false
+feeds = ["https://www.dailynewsegypt.com/feed/"]
+
+[[source]]
+id = "daily-maverick"
+name = "Daily Maverick"
+country = "South Africa"
+funder = "Privately owned, reader members"
+bloc = "rest-of-world"
+state_affiliated = false
+lean = "centre-left"
+feeds = ["https://www.dailymaverick.co.za/dmrss/"]
+
+[[source]]
+id = "premium-times"
+name = "Premium Times"
+country = "Nigeria"
+funder = "Privately owned"
+bloc = "rest-of-world"
+state_affiliated = false
+feeds = ["https://www.premiumtimesng.com/feed"]
+
+[[source]]
+id = "africanews"
+name = "Africanews"
+country = "Republic of the Congo / France"
+funder = "Euronews group (Alpac Capital)"
+bloc = "rest-of-world"
+state_affiliated = false
+feeds = ["https://www.africanews.com/feed/rss"]
+
+[[source]]
+id = "farmers-weekly-sa"
+name = "Farmer's Weekly"
+country = "South Africa"
+funder = "Caxton"
+bloc = "rest-of-world"
+state_affiliated = false
+stances = { farming = "farm press" }
+feeds = ["https://www.farmersweekly.co.za/feed/"]
+
+[[source]]
+id = "buenos-aires-times"
+name = "Buenos Aires Times"
+country = "Argentina"
+funder = "Perfil (Fontevecchia family)"
+bloc = "rest-of-world"
+state_affiliated = false
+feeds = ["https://www.batimes.com.ar/feed"]
+
+[[source]]
+id = "folha"
+name = "Folha de S.Paulo"
+country = "Brazil"
+funder = "Grupo Folha (Frias family)"
+bloc = "rest-of-world"
+state_affiliated = false
+lean = "centre"
+feeds = ["https://feeds.folha.uol.com.br/internacional/en/rss091.xml"]
+
+[[source]]
+id = "agencia-brasil"
+name = "Agencia Brasil"
+country = "Brazil"
+funder = "Brazilian government"
+bloc = "rest-of-world"
+state_affiliated = true
+feeds = ["https://agenciabrasil.ebc.com.br/en/rss/ultimasnoticias/feed.xml"]
+
+[[source]]
+id = "telesur"
+name = "teleSUR"
+country = "Venezuela"
+funder = "Governments of Venezuela, Cuba and Nicaragua"
+bloc = "rest-of-world"
+state_affiliated = true
+lean = "left"
+feeds = ["https://www.telesurenglish.net/feed/"]
+
+[[source]]
+id = "prensa-latina"
+name = "Prensa Latina"
+country = "Cuba"
+funder = "Cuban government"
+bloc = "rest-of-world"
+state_affiliated = true
+lean = "left"
+feeds = ["https://www.plenglish.com/feed/"]
+
+[[source]]
+id = "cbc"
+name = "CBC News"
+country = "Canada"
+funder = "Canadian government (public broadcaster)"
+bloc = "rest-of-world"
+state_affiliated = true
+feeds = ["https://www.cbc.ca/webfeed/rss/rss-world"]

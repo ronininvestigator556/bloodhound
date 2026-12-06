@@ -1,138 +1,39 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { openUrl } from "@tauri-apps/plugin-opener";
-import type { Bloc, Coverage, HomeView, StoryView, Voice } from "./types";
+import type { HomeView, SourceView, StoryView } from "./types";
+import { BlocCodes, StoryList } from "./Stories";
+import { Sources, sourcesStatus } from "./Sources";
+import { ago, count, plural } from "./words";
 
-const WIRES = "wires";
+/** What the main column shows. A Beat is named by its id. */
+type Place = "all" | "blindspots" | "saved" | "sources" | { beat: string };
 
-function plural(count: number, one: string, many = `${one}s`): string {
-  return `${count} ${count === 1 ? one : many}`;
+/** The most Stories a search returns (SEARCH_LIMIT in home.rs). */
+const SEARCH_LIMIT = 100;
+
+function stories(count: number): string {
+  return plural(count, "Story", "Stories");
 }
 
-function ago(at: number, now: number): string {
-  const minutes = Math.max(0, Math.round((now - at) / 60));
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${plural(minutes, "minute")} ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${plural(hours, "hour")} ago`;
-  return `${plural(Math.round(hours / 24), "day")} ago`;
+/** A Story the home list shows: open and filed under a Beat. Saved Stories outlive that. */
+function listed(story: StoryView): boolean {
+  return story.open && story.beats.length > 0;
 }
 
-/** The coverage bar: one slot per Bloc in a fixed order, then the Wires. */
-function CoverageBar({ coverage, blocs }: { coverage: Coverage; blocs: Bloc[] }) {
-  const level = (sources: number) => (sources === 0 ? "silent" : sources === 1 ? "one" : "many");
-  return (
-    <span className="bar" role="img" aria-label={coverageInWords(coverage, blocs)}>
-      {blocs.map((bloc, index) => {
-        const sources = coverage.sources_by_bloc[index] ?? 0;
-        return (
-          <span
-            key={bloc.id}
-            className={`slot ${level(sources)}`}
-            title={sources === 0 ? `${bloc.name}: silent` : `${bloc.name}: ${plural(sources, "Source")}`}
-          />
-        );
-      })}
-      <span
-        className={`slot wires ${level(coverage.wires)}`}
-        title={coverage.wires === 0 ? "Wires: none" : `Wires: ${coverage.wires}`}
-      />
-    </span>
-  );
-}
-
-function coverageInWords(coverage: Coverage, blocs: Bloc[]): string {
-  const covering = blocs.filter((_, index) => (coverage.sources_by_bloc[index] ?? 0) > 0).map((bloc) => bloc.name);
-  const wires = coverage.wires > 0 ? ` and ${plural(coverage.wires, "Wire")}` : "";
-  return covering.length === 0 ? `Covered by no Bloc${wires}` : `Covered by ${covering.join(", ")}${wires}`;
-}
-
-function Article({ voice, now }: { voice: Voice; now: number }) {
-  return (
-    <li className="voice">
-      <span className="source" title={`${voice.country}. Funded by: ${voice.funder}`}>
-        {voice.source_name}
-        {voice.state_affiliated && <span className="state">State-affiliated</span>}
-      </span>
-      <ul>
-        {voice.articles.map((article) => (
-          <li key={article.url}>
-            <a
-              href={article.url}
-              onClick={(event) => {
-                event.preventDefault();
-                void openUrl(article.url);
-              }}
-            >
-              {article.headline}
-            </a>
-            <span className="when">{ago(article.published_at, now)}</span>
-            {article.carried_by.length > 0 && (
-              <span className="carried">Run as Wire copy by {article.carried_by.join(", ")}</span>
-            )}
-          </li>
-        ))}
-      </ul>
-    </li>
-  );
-}
-
-function Articles({ story, blocs, now }: { story: StoryView; blocs: Bloc[]; now: number }) {
-  const groups = [...blocs.map((bloc) => ({ id: bloc.id, name: bloc.name })), { id: WIRES, name: "Wires" }]
-    .map((group) => ({ ...group, voices: story.voices.filter((voice) => voice.bloc_id === group.id) }))
-    .filter((group) => group.voices.length > 0);
-  return (
-    <div className="articles">
-      {groups.map((group) => (
-        <section key={group.id}>
-          <h3>{group.name}</h3>
-          <ul>
-            {group.voices.map((voice) => (
-              <Article key={voice.source_name} voice={voice} now={now} />
-            ))}
-          </ul>
-        </section>
-      ))}
-    </div>
-  );
-}
-
-function Story({ story, blocs, now }: { story: StoryView; blocs: Bloc[]; now: number }) {
-  const [open, setOpen] = useState(false);
-  const { coverage } = story;
-  return (
-    <li className={open ? "story open" : "story"}>
-      <button type="button" className="row" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="text">
-          <span className="headline">{story.headline}</span>
-          <span className="meta">
-            {plural(coverage.bloc_count, "Bloc")}, {plural(coverage.source_count, "Source")}, {ago(story.latest_at, now)}
-          </span>
-        </span>
-        <CoverageBar coverage={coverage} blocs={blocs} />
-      </button>
-      {open && <Articles story={story} blocs={blocs} now={now} />}
-    </li>
-  );
-}
-
-function status(home: HomeView, now: number): string {
-  const sources = plural(home.source_count, "Source");
-  if (home.stories.length === 0) {
-    return home.fetching
-      ? `Fetching ${sources} for the first time. This takes about a minute.`
-      : `No open Stories. Feeds are fetched while Bloodhound is open.`;
-  }
-  const open = `${home.stories.length} open, from ${sources}.`;
-  if (home.fetching) return `${open} Fetching now…`;
-  return home.updated_at === null ? open : `${open} Updated ${ago(home.updated_at, now)}`;
+function fetched(home: HomeView, now: number): string {
+  if (home.fetching) return " Fetching now…";
+  return home.updated_at === null ? "" : ` Updated ${ago(home.updated_at, now)}.`;
 }
 
 export default function App() {
   const [home, setHome] = useState<HomeView | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now() / 1000);
+  const [place, setPlace] = useState<Place>("all");
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<StoryView[] | null>(null);
+  const [sources, setSources] = useState<SourceView[] | null>(null);
 
   const load = useCallback(() => {
     invoke<HomeView>("home")
@@ -154,6 +55,70 @@ export default function App() {
     };
   }, [load]);
 
+  // Search as the words are typed, and again when a fetch brings new Articles.
+  const words = query.trim();
+  const updatedAt = home?.updated_at;
+  useEffect(() => {
+    if (words === "") {
+      setResults(null);
+      return;
+    }
+    let stale = false;
+    const wait = setTimeout(() => {
+      invoke<StoryView[]>("search", { query: words })
+        .then((found) => !stale && setResults(found))
+        .catch((error) => setProblem(String(error)));
+    }, 200);
+    return () => {
+      stale = true;
+      clearTimeout(wait);
+    };
+  }, [words, updatedAt]);
+
+  const showingSources = place === "sources" && words === "";
+  useEffect(() => {
+    if (!showingSources) return;
+    invoke<SourceView[]>("source_list")
+      .then(setSources)
+      .catch((error) => setProblem(String(error)));
+  }, [showingSources, updatedAt]);
+
+  /** Changes a Story where it is shown, without waiting for the next fetch. */
+  const change = useCallback((id: number, to: Partial<StoryView>) => {
+    const apply = (list: StoryView[]) => list.map((story) => (story.id === id ? { ...story, ...to } : story));
+    setHome((view) => view && { ...view, stories: apply(view.stories) });
+    setResults((found) => found && apply(found));
+  }, []);
+
+  const onSaved = useCallback(
+    (story: StoryView, saved: boolean) => {
+      change(story.id, { saved });
+      // A Story found by search may not be in the home list yet; loading again puts it on the saved list.
+      invoke("set_saved", { storyId: story.id, saved })
+        .then(load)
+        .catch((error) => setProblem(String(error)));
+    },
+    [change, load],
+  );
+
+  const onRead = useCallback(
+    (story: StoryView, read: boolean) => {
+      change(story.id, { unread: !read });
+      invoke("set_read", { storyId: story.id, read }).catch((error) => setProblem(String(error)));
+    },
+    [change],
+  );
+
+  const counts = useMemo(() => {
+    const all = home?.stories.filter(listed) ?? [];
+    return {
+      all: all.length,
+      beats: new Map(home?.beats.map((beat) => [beat.id, all.filter((story) => story.beats.includes(beat.id)).length])),
+      blindspots: all.filter((story) => story.blindspot !== null).length,
+      saved: home?.stories.filter((story) => story.saved).length ?? 0,
+    };
+  }, [home]);
+
   if (problem) {
     return (
       <main>
@@ -163,55 +128,162 @@ export default function App() {
   }
   if (!home) return <main />;
 
+  const go = (to: Place) => {
+    setPlace(to);
+    setQuery("");
+    window.scrollTo(0, 0);
+  };
+  const at = (to: Place) =>
+    words === "" && (typeof to === "string" ? place === to : typeof place !== "string" && place.beat === to.beat);
+  const link = (to: Place, name: string, total?: number) => (
+    <li key={name}>
+      <button type="button" aria-current={at(to) ? "page" : undefined} onClick={() => go(to)}>
+        <span>{name}</span>
+        {total !== undefined && <span className="count">{count(total)}</span>}
+      </button>
+    </li>
+  );
+
+  const sourceCount = plural(home.source_count, "Source");
+  let key: string;
+  let title: string;
+  let status: string;
+  let shown: StoryView[] = [];
+  let empty = "";
+  let showBeats = true;
+
+  if (words !== "") {
+    key = `search ${words}`;
+    title = "Search";
+    shown = results ?? [];
+    status =
+      results === null
+        ? "Searching…"
+        : results.length >= SEARCH_LIMIT
+          ? `The first ${SEARCH_LIMIT} Stories that match “${words}”.`
+          : `${stories(results.length)} ${results.length === 1 ? "matches" : "match"} “${words}”, open or closed.`;
+    empty = results === null ? "" : "No Story has all of those words in one headline.";
+  } else if (place === "sources") {
+    key = "sources";
+    title = "Sources";
+    status = sources === null ? "" : sourcesStatus(sources);
+  } else if (place === "blindspots") {
+    key = "blindspots";
+    title = "Blindspots";
+    shown = home.stories.filter((story) => listed(story) && story.blindspot !== null);
+    status = `${stories(shown.length)} with at least three Articles, all from one Bloc.`;
+    empty = "No Blindspots right now.";
+  } else if (place === "saved") {
+    key = "saved";
+    title = "Saved";
+    shown = home.stories.filter((story) => story.saved);
+    status = `${stories(shown.length)}. A saved Story stays here after it closes.`;
+    empty = "Nothing saved yet. Open a Story and choose Save to keep it here.";
+  } else if (place === "all") {
+    key = "all";
+    title = "All Stories";
+    shown = home.stories.filter(listed);
+    status =
+      shown.length === 0 && home.fetching
+        ? `Fetching ${sourceCount} for the first time. This takes a few minutes.`
+        : `${count(shown.length)} open, from ${sourceCount}.${fetched(home, now)}`;
+    empty = home.fetching ? "" : "No open Stories. Feeds are fetched while Bloodhound is open.";
+  } else {
+    const beat = home.beats.find((candidate) => candidate.id === place.beat);
+    key = place.beat;
+    title = beat?.name ?? "";
+    shown = home.stories.filter((story) => listed(story) && story.beats.includes(place.beat));
+    status = `${count(shown.length)} open.${fetched(home, now)}`;
+    empty = `No open Stories are filed under ${title} right now.`;
+    showBeats = false;
+  }
+
+  const failing = home.failing.length;
+
   return (
-    <main>
-      <header>
-        <div className="title">
-          <h1>Stories</h1>
-          <p className="meta">{status(home, now)}</p>
-        </div>
-        <button type="button" className="update" disabled={home.fetching} onClick={() => void invoke("refresh_now")}>
-          {home.fetching ? "Fetching…" : "Fetch now"}
-        </button>
-        <div className="codes" aria-hidden="true">
-          {home.blocs.map((bloc) => (
-            <span key={bloc.id} title={bloc.name}>
-              {bloc.code}
-            </span>
-          ))}
-          <span className="wires" title="Wires">
-            W
-          </span>
-        </div>
-      </header>
+    <div className="app">
+      <aside className="side">
+        <input
+          type="search"
+          className="search"
+          placeholder="Search headlines"
+          aria-label="Search headlines"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        <nav aria-label="Lists">
+          <ul>{link("all", "All Stories", counts.all)}</ul>
+          <ul>{home.beats.map((beat) => link({ beat: beat.id }, beat.name, counts.beats.get(beat.id)))}</ul>
+          <ul>
+            {link("blindspots", "Blindspots", counts.blindspots)}
+            {link("saved", "Saved", counts.saved)}
+          </ul>
+          <ul>{link("sources", "Sources")}</ul>
+        </nav>
+      </aside>
 
-      <ol className="stories">
-        {home.stories.map((story) => (
-          <Story key={story.id} story={story} blocs={home.blocs} now={now} />
-        ))}
-      </ol>
+      <main>
+        <header className={showingSources ? "plain" : undefined}>
+          <div className="title">
+            <h1>{title}</h1>
+            <p className="meta">{status}</p>
+          </div>
+          <button type="button" className="quiet" disabled={home.fetching} onClick={() => void invoke("refresh_now")}>
+            {home.fetching ? "Fetching…" : "Fetch now"}
+          </button>
+          {!showingSources && <BlocCodes blocs={home.blocs} />}
+        </header>
 
-      <footer>
-        <ul className="legend">
-          <li>
-            <span className="slot many" /> Two or more Sources
-          </li>
-          <li>
-            <span className="slot one" /> One Source
-          </li>
-          <li>
-            <span className="slot silent" /> Silent Bloc
-          </li>
-          <li>
-            <span className="slot wires many" /> Wires
-          </li>
-        </ul>
-        {home.failing.length > 0 && (
-          <p className="failing">
-            Could not fetch {home.failing.map((failure) => `${failure.source_name} (${failure.error})`).join(", ")}.
-          </p>
+        {showingSources ? (
+          sources && <Sources sources={sources} blocs={home.blocs} />
+        ) : (
+          <StoryList
+            key={key}
+            stories={shown}
+            blocs={home.blocs}
+            beats={showBeats ? home.beats : null}
+            now={now}
+            empty={empty}
+            onSaved={onSaved}
+            onRead={onRead}
+          />
         )}
-      </footer>
-    </main>
+
+        {!showingSources && (
+          <footer>
+            <ul className="legend">
+              <li>
+                <span className="slot many" /> Two or more Sources
+              </li>
+              <li>
+                <span className="slot one" /> One Source
+              </li>
+              <li>
+                <span className="slot silent" /> Silent Bloc
+              </li>
+              <li>
+                <span className="slot wires many" /> Wires
+              </li>
+            </ul>
+            {home.hidden_count > 0 && (
+              <p className="aside">
+                {stories(home.hidden_count)} that fit no Beat {home.hidden_count === 1 ? "is" : "are"} not listed.
+                Search still finds them.
+              </p>
+            )}
+            {failing > 0 && (
+              <p className="aside">
+                {failing <= 3
+                  ? `Could not fetch ${home.failing.map((failure) => failure.source_name).join(", ")}.`
+                  : `Could not fetch ${plural(failing, "feed")}.`}{" "}
+                <button type="button" className="inline" onClick={() => go("sources")}>
+                  See Sources
+                </button>
+              </p>
+            )}
+          </footer>
+        )}
+      </main>
+    </div>
   );
 }

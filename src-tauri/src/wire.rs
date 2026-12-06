@@ -279,6 +279,8 @@ mod tests {
             funder: String::new(),
             bloc: "wires".to_string(),
             state_affiliated: false,
+            lean: None,
+            stances: Default::default(),
             feeds: Vec::new(),
             credits: credits.iter().map(|credit| credit.to_string()).collect(),
         }

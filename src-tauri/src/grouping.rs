@@ -13,25 +13,43 @@
 /// news; see `examples/grouping_report.rs`.
 #[derive(Debug, Clone, Copy)]
 pub struct Rules {
-    /// How like a Story's average Article a new Article must be to join it,
-    /// from 0 (unrelated) to 1 (identical).
+    /// How like a one-Article Story a new Article must be to join it, from 0
+    /// (unrelated) to 1 (identical). For a larger Story the bar is higher;
+    /// see `within`.
     pub join_at: f32,
     /// As well as being like the average, the Article must be at least this
     /// like some one Article already in the Story. This stops a broad Story
     /// (many Articles on one long-running subject) from pulling in an Article
     /// that is near its average but matches nothing in it.
     pub nearest_at: f32,
-    /// Two open Stories whose average Articles are at least this alike are
-    /// one Story that started in two places, and are merged. Averages are
-    /// steadier than single Articles, so this bar sits well above `join_at`.
+    /// Two open Stories at least this alike are one Story that started in
+    /// two places, and are merged. Stated for one-Article Stories, like
+    /// `join_at`, and raised for larger ones.
     pub merge_at: f32,
+    /// How alike two Articles about the same event typically are. A Story's
+    /// average Article is steadier than any one Article, so everything about
+    /// the event is more like the average the more Articles it is made of,
+    /// and so is everything merely related. The bars above are raised by
+    /// that expected gain, which keeps a much-covered subject, such as a war,
+    /// from swallowing each new event in it.
+    pub within: f32,
     /// How long a Story stays open after its latest Article, in seconds.
     pub open_secs: i64,
 }
 
 impl Default for Rules {
     fn default() -> Self {
-        Self { join_at: 0.72, nearest_at: 0.76, merge_at: 0.85, open_secs: 48 * 3600 }
+        Self { join_at: 0.72, nearest_at: 0.76, merge_at: 0.74, within: 0.80, open_secs: 48 * 3600 }
+    }
+}
+
+impl Rules {
+    /// How much more alike an Article of the same event is expected to be to
+    /// the average of `len` Articles than to one of them: 1 for a single
+    /// Article, rising towards `1 / sqrt(within)`.
+    fn steadiness(&self, len: usize) -> f32 {
+        let len = len.max(1) as f32;
+        (len / (1.0 + (len - 1.0) * self.within)).sqrt()
     }
 }
 
@@ -131,7 +149,8 @@ impl Grouper {
             .filter(|story| !story.is_empty() && story.is_open_at(published_at, self.rules.open_secs))
             .map(|story| (story, story.likeness(vector)))
             .filter(|(story, likeness)| {
-                *likeness >= self.rules.join_at && story.nearest(vector) >= self.rules.nearest_at
+                *likeness >= self.rules.join_at * self.rules.steadiness(story.len())
+                    && story.nearest(vector) >= self.rules.nearest_at
             })
             .max_by(|(_, a), (_, b)| a.total_cmp(b))
             .map(|(story, _)| story.id)
@@ -158,7 +177,8 @@ impl Grouper {
     /// so positions used with [`OpenStory::most_typical`] stay meaningful.
     pub fn merge_alike(&mut self) -> Vec<(i64, i64)> {
         // Merging shifts a Story's average a little, so pairs just under the
-        // bar are kept as candidates and checked again when their turn comes.
+        // lowest bar are kept as candidates and checked again when their turn
+        // comes, against the bar for their sizes then.
         const SLACK: f32 = 0.05;
         let mut candidates = Vec::new();
         for (index, a) in self.stories.iter().enumerate() {
@@ -188,7 +208,8 @@ impl Grouper {
                 continue;
             }
             let (Some(story_a), Some(story_b)) = (self.story(a), self.story(b)) else { continue };
-            if cosine(&story_a.sum, &story_b.sum) < self.rules.merge_at {
+            let bar = self.rules.merge_at * self.rules.steadiness(story_a.len()) * self.rules.steadiness(story_b.len());
+            if cosine(&story_a.sum, &story_b.sum) < bar {
                 continue;
             }
             let a_absorbs = (story_a.len(), std::cmp::Reverse(a)) > (story_b.len(), std::cmp::Reverse(b));
@@ -233,7 +254,8 @@ mod tests {
     const RATE_RISE_IN_INDIA_RETOLD: [f32; 3] = [0.1, 0.97, 0.1];
 
     fn rules() -> Rules {
-        Rules { join_at: 0.8, nearest_at: 0.8, merge_at: 0.9, open_secs: 48 * HOUR }
+        // `within: 1.0` keeps every bar the same whatever a Story's size.
+        Rules { join_at: 0.8, nearest_at: 0.8, merge_at: 0.9, within: 1.0, open_secs: 48 * HOUR }
     }
 
     /// Places each Article in turn, as the app does, and returns the Story
@@ -373,6 +395,23 @@ mod tests {
         assert_eq!(merges.len(), 2);
         assert!(merges.iter().all(|&(_, into)| into == 1));
         assert_eq!(grouper.story(1).unwrap().len(), 4);
+    }
+
+    #[test]
+    fn the_bar_to_join_rises_as_a_story_grows() {
+        // Four Articles that point slightly different ways, and a fifth that
+        // is 0.81 like their average: enough to join a one-Article Story,
+        // not enough for a Story of four whose Articles are 0.9 alike.
+        let rules = Rules { join_at: 0.8, nearest_at: 0.0, merge_at: 2.0, within: 0.9, open_secs: 48 * HOUR };
+        assert!((rules.steadiness(1) - 1.0).abs() < 1e-6);
+        assert!(rules.steadiness(4) > rules.steadiness(2));
+        assert!(rules.steadiness(1000) < 1.0 / 0.9f32.sqrt() + 1e-3);
+
+        let related = [0.81f32, (1.0f32 - 0.81 * 0.81).sqrt(), 0.0];
+        let alone = Grouper::new(rules, vec![story(1, &[[1.0, 0.0, 0.0]], 0)]);
+        assert_eq!(alone.place(&related, HOUR), Some(1));
+        let grown = Grouper::new(rules, vec![story(1, &[[1.0, 0.0, 0.0]; 4], 0)]);
+        assert_eq!(grown.place(&related, HOUR), None);
     }
 
     #[test]

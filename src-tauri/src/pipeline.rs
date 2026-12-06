@@ -1,6 +1,7 @@
 //! Taking fetched Articles in: store them, collapse Wire copy, and group
 //! them into Stories.
 
+use crate::beats::Filer;
 use crate::embed::{Embedder, article_text};
 use crate::feed::FeedResult;
 use crate::grouping::{Grouper, OpenStory, Rules};
@@ -8,7 +9,7 @@ use crate::sources::SourceList;
 use crate::store::{Store, StoredArticle};
 use crate::wire::{Collapser, Incoming, credited_wire};
 use anyhow::Result;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// What one round of fetching brought in.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -52,6 +53,24 @@ pub fn take_in(
     collapse_wire_copy(store, sources, &new_ids, rules.open_secs)?;
     group(store, sources, embedder, rules)?;
     Ok(intake)
+}
+
+/// Files under Beats every Story with an Article published at or after
+/// `since`. A Story's filing follows its Articles, so it can change as more
+/// arrive.
+pub fn file_under_beats(store: &mut Store, filer: &Filer, since: i64) -> Result<()> {
+    let mut vectors_of: BTreeMap<i64, Vec<Vec<f32>>> = BTreeMap::new();
+    for article in store.articles_of_stories_since(since)? {
+        if let (Some(story_id), Some(vector)) = (article.story_id, article.embedding) {
+            vectors_of.entry(story_id).or_default().push(vector);
+        }
+    }
+    store.atomically(|store| {
+        for (story_id, vectors) in &vectors_of {
+            store.set_story_beats(*story_id, &filer.file(vectors.iter().map(Vec::as_slice)))?;
+        }
+        Ok(())
+    })
 }
 
 /// Throws away all grouping and redoes it from the stored Articles under
@@ -217,7 +236,7 @@ mod tests {
     }
 
     fn rules() -> Rules {
-        Rules { join_at: 0.6, nearest_at: 0.6, merge_at: 0.9, open_secs: 48 * HOUR }
+        Rules { join_at: 0.6, nearest_at: 0.6, merge_at: 0.9, within: 1.0, open_secs: 48 * HOUR }
     }
 
     fn article(source: &str, headline: &str, byline: Option<&str>, hours_ago: i64) -> FetchedArticle {
@@ -248,7 +267,7 @@ mod tests {
     }
 
     fn home_list(store: &Store) -> Vec<home::StoryView> {
-        home::view(store, &SourceList::bundled().unwrap(), NOW, false).unwrap().stories
+        home::open_stories(store, &SourceList::bundled().unwrap(), NOW).unwrap()
     }
 
     const STRIKE: &str = "Russian missile strike on Kyiv kills eight people overnight";
@@ -365,5 +384,123 @@ mod tests {
         take(&mut store, vec![article("bbc", STRIKE, None, 60)]);
         assert!(home_list(&store).is_empty());
         assert_eq!(store.articles_since(0).unwrap().len(), 1);
+    }
+
+    // --- Stage 2: Beats, Blindspots, saved and read ---------------------
+
+    /// Takes Articles in, files the Stories under Beats, and returns the home list.
+    fn take_and_file(store: &mut Store, articles: Vec<FetchedArticle>) -> home::HomeView {
+        take(store, articles);
+        let filer = Filer::new(&crate::beats::Examples::bundled().unwrap(), &mut WordEmbedder, Default::default()).unwrap();
+        file_under_beats(store, &filer, 0).unwrap();
+        home::view(store, &SourceList::bundled().unwrap(), NOW, false).unwrap()
+    }
+
+    // Worded like examples in `beats.toml`, so the stand-in model can file them.
+    const BITCOIN: &str = "Bitcoin falls below $60,000 as traders cut risk";
+    const CUP_FINAL: &str = "Team wins championship final in extra time";
+
+    #[test]
+    fn a_story_is_filed_under_its_beat_and_one_that_fits_none_is_hidden_but_kept() {
+        let mut store = Store::in_memory().unwrap();
+        let home = take_and_file(&mut store, vec![article("bbc", BITCOIN, None, 2), article("bbc", CUP_FINAL, None, 1)]);
+        assert_eq!(home.stories.len(), 1);
+        assert_eq!(home.stories[0].headline, BITCOIN);
+        assert_eq!(home.stories[0].beats, ["crypto"]);
+        assert_eq!(home.hidden_count, 1);
+        assert_eq!(home_list(&store).len(), 2, "the hidden Story is still there");
+        let found = home::search(&store, &SourceList::bundled().unwrap(), "championship final", NOW).unwrap();
+        assert_eq!(found.len(), 1, "and search still finds it");
+        assert!(found[0].beats.is_empty());
+    }
+
+    #[test]
+    fn three_articles_all_from_one_bloc_make_a_blindspot() {
+        let mut store = Store::in_memory().unwrap();
+        take(&mut store, vec![
+            article("the-hindu", RATES, None, 3),
+            article("times-of-india", "India central bank raises key interest rate to six percent in surprise", None, 2),
+        ]);
+        assert_eq!(home_list(&store)[0].blindspot, None, "two Articles are too few");
+
+        take(&mut store, vec![article("ndtv", "Key interest rate raised to six percent by India central bank", None, 1)]);
+        let stories = home_list(&store);
+        assert_eq!(stories.len(), 1);
+        assert_eq!(stories[0].blindspot.as_deref(), Some("india"));
+
+        take(&mut store, vec![article("bbc", "India central bank raises key interest rate to six percent", None, 1)]);
+        assert_eq!(home_list(&store)[0].blindspot, None, "a second Bloc ends it");
+    }
+
+    #[test]
+    fn a_story_a_wire_covers_is_not_a_blindspot() {
+        let mut store = Store::in_memory().unwrap();
+        take(&mut store, vec![
+            article("the-hindu", RATES, None, 3),
+            article("times-of-india", "India central bank raises key interest rate to six percent in surprise", None, 2),
+            article("reuters", "India central bank raises its key interest rate to six percent", None, 1),
+        ]);
+        let stories = home_list(&store);
+        assert_eq!(stories.len(), 1);
+        assert_eq!(stories[0].blindspot, None);
+    }
+
+    #[test]
+    fn a_story_is_unread_until_opened_and_again_when_an_article_arrives() {
+        let mut store = Store::in_memory().unwrap();
+        take(&mut store, vec![article("bbc", STRIKE, None, 3)]);
+        let story = home_list(&store)[0].id;
+        assert!(home_list(&store)[0].unread);
+
+        store.set_read(story, Some(NOW + 60)).unwrap();
+        assert!(!home_list(&store)[0].unread);
+
+        // The next round of fetching, an hour later, brings another Article.
+        let sources = SourceList::bundled().unwrap();
+        let later = fetched(vec![article("tass", STRIKE_RETOLD, None, 0)]);
+        take_in(&mut store, &sources, &mut WordEmbedder, &later, rules(), NOW + HOUR).unwrap();
+        assert!(home_list(&store)[0].unread);
+    }
+
+    #[test]
+    fn a_saved_story_stays_on_the_home_list_after_it_closes_and_without_a_beat() {
+        let mut store = Store::in_memory().unwrap();
+        let home = take_and_file(&mut store, vec![article("bbc", CUP_FINAL, None, 1)]);
+        assert!(home.stories.is_empty());
+        let story = home_list(&store)[0].id;
+        store.set_saved(story, Some(NOW)).unwrap();
+
+        let a_week_on = NOW + 7 * 24 * HOUR;
+        let home = home::view(&store, &SourceList::bundled().unwrap(), a_week_on, false).unwrap();
+        assert_eq!(home.stories.len(), 1);
+        assert!(home.stories[0].saved && !home.stories[0].open);
+    }
+
+    #[test]
+    fn a_source_shows_its_stance_only_on_the_storys_beats() {
+        let mut store = Store::in_memory().unwrap();
+        let home = take_and_file(&mut store, vec![article("coindesk", BITCOIN, None, 1), article("sec", BITCOIN, None, 1)]);
+        let stances: Vec<(&str, &str)> = home.stories[0]
+            .voices
+            .iter()
+            .flat_map(|voice| voice.stances.iter().map(|stance| (voice.source_name.as_str(), stance.stance.as_str())))
+            .collect();
+        assert!(stances.contains(&("CoinDesk", "industry press")), "{stances:?}");
+        // The SEC also has a Stance on Finance, which this Story is not filed under.
+        assert_eq!(stances.iter().filter(|(source, _)| source.starts_with("US Securities")).count(), 1, "{stances:?}");
+    }
+
+    #[test]
+    fn the_source_list_reports_each_sources_failing_feeds() {
+        let mut store = Store::in_memory().unwrap();
+        let sources = SourceList::bundled().unwrap();
+        let bbc_feed = sources.get("bbc").unwrap().feeds[0].clone();
+        let results = vec![FeedResult { source_id: "bbc".into(), feed_url: bbc_feed, outcome: Err("the site answered 503".into()) }];
+        take_in(&mut store, &sources, &mut WordEmbedder, &results, rules(), NOW).unwrap();
+        let list = home::source_list(&store, &sources, NOW).unwrap();
+        assert_eq!(list.len(), sources.all().len());
+        let bbc = list.iter().find(|source| source.name == "BBC News").unwrap();
+        assert_eq!(bbc.errors, ["the site answered 503"]);
+        assert!(list.iter().filter(|source| source.name != "BBC News").all(|source| source.errors.is_empty()));
     }
 }

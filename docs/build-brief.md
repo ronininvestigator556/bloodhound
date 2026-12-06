@@ -34,6 +34,19 @@ Done when every Beat shows Stories, every Source in the list fetches or is repor
 
 Written when a Story is opened, never ahead of time. Done when a Briefing meets every rule under "Briefing rules" below and the owner has read several and said whether the local model is good enough.
 
+The owner asked on 2026-12-06 for Briefings with the local model to be prioritized. Start this stage as soon as Stage 2's code is in; do not wait for the owner's review of the Source list.
+
+### Later: news by place
+
+Asked for by the owner on 2026-12-06; not designed yet. Stories sorted by where they happen, alongside Beats: World, US, Europe, Russia, Asia, Middle East, Eastern Europe, and Local. Local is news for where the user is, found automatically or typed in by the user (they may be on a VPN).
+
+Open before building:
+
+- **The word.** `GLOSSARY.md` already rules out "Region" (it would be confused with Bloc) and "Category" and "section" (confused with Beat). The owner picks the term; "Desk" is one candidate.
+- **How a Story gets its place.** From what the Story is about, never from the Bloc of the Sources covering it.
+- **Local Sources.** The Source list is written by hand (`docs/adr/0001`), so Local needs a way to hold Sources per place without the app adding them itself.
+- **Finding the user's location.** There is no server (`docs/adr/0002`). The operating system's location service or a typed place keeps it that way; looking up the IP address would call an outside service.
+
 ## Behaviour
 
 ### Fetching
@@ -85,6 +98,8 @@ A Briefing covers: what happened, what the Perspectives agree on, where they dif
 - report the disagreement and leave the verdict to the reader;
 - name the Articles it saw only as summaries;
 - show how many Articles it was written from and how many have arrived since, with a button to rewrite it.
+
+The owner added on 2026-12-06 that a Briefing should be a comprehensive overview of the issue, not a short brief: enough that the reader has a clear picture of the Story before opening any Article. It should say what the different Sources are saying and what they are not saying, and separate what is established fact from what is claim or opinion. Separating fact from opinion is not ruling on who is right: a fact is what the Perspectives agree on or what is documented; everything else stays attributed to whoever says it.
 
 ## Screens
 

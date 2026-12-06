@@ -4,9 +4,10 @@
 //! compiled into the app. Nothing here, or anywhere else, assigns or changes a
 //! Perspective at run time. See `docs/adr/0001`.
 
+use crate::beats::BEATS;
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 /// The grouping Wires sit in. It stands alongside the Blocs and is not one.
 pub const WIRES: &str = "wires";
@@ -36,7 +37,11 @@ pub const BLOCS: [Bloc; 12] = [
     Bloc { id: "rest-of-world", name: "Rest of world", code: "RW" },
 ];
 
+/// The Leans a Source can be given: its position in its own country's politics.
+pub const LEANS: [&str; 5] = ["left", "centre-left", "centre", "centre-right", "right"];
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct Source {
     pub id: String,
     pub name: String,
@@ -45,6 +50,12 @@ pub struct Source {
     /// A Bloc id, or [`WIRES`].
     pub bloc: String,
     pub state_affiliated: bool,
+    /// One of [`LEANS`]; left out where home politics says little about the Source.
+    #[serde(default)]
+    pub lean: Option<String>,
+    /// The Source's Stances: its standing interest in a Beat, keyed by Beat id.
+    #[serde(default)]
+    pub stances: BTreeMap<String, String>,
     #[serde(default)]
     pub feeds: Vec<String>,
     /// For a Wire: the names other Sources use when crediting its copy.
@@ -85,6 +96,14 @@ impl SourceList {
             if !known_bloc {
                 bail!("Source `{}` names an unknown Bloc `{}`", source.id, source.bloc);
             }
+            if let Some(lean) = &source.lean
+                && !LEANS.contains(&lean.as_str())
+            {
+                bail!("Source `{}` has an unknown Lean `{lean}`", source.id);
+            }
+            if let Some(beat) = source.stances.keys().find(|beat| !BEATS.iter().any(|known| known.id == *beat)) {
+                bail!("Source `{}` has a Stance on an unknown Beat `{beat}`", source.id);
+            }
             if source.is_wire() && source.credits.is_empty() {
                 bail!("Wire `{}` needs at least one name under `credits`", source.id);
             }
@@ -119,7 +138,7 @@ mod tests {
     #[test]
     fn the_bundled_source_list_is_valid() {
         let list = SourceList::bundled().expect("sources.toml should load");
-        assert!(list.all().len() >= 20);
+        assert!(list.all().len() >= 100);
         assert_eq!(list.wires().count(), 3);
     }
 
@@ -133,6 +152,33 @@ mod tests {
                 bloc.name
             );
         }
+    }
+
+    #[test]
+    fn every_beat_has_sources_with_a_stance_on_it() {
+        let list = SourceList::bundled().unwrap();
+        for beat in BEATS.iter().filter(|beat| beat.id != "conflicts") {
+            assert!(
+                list.all().iter().any(|source| source.stances.contains_key(beat.id)),
+                "no Source has a Stance on {}",
+                beat.name
+            );
+        }
+    }
+
+    #[test]
+    fn an_unknown_lean_or_stance_beat_is_rejected() {
+        let source = |extra: &str| {
+            format!(
+                "[[source]]\nid = \"x\"\nname = \"X\"\ncountry = \"Nowhere\"\nfunder = \"Nobody\"\n\
+                 bloc = \"europe\"\nstate_affiliated = false\nfeeds = [\"https://example.com/feed\"]\n{extra}\n"
+            )
+        };
+        let error = SourceList::parse(&source("lean = \"sideways\"")).unwrap_err().to_string();
+        assert!(error.contains("unknown Lean"), "{error}");
+        let error = SourceList::parse(&source("stances = { gardening = \"critic\" }")).unwrap_err().to_string();
+        assert!(error.contains("unknown Beat"), "{error}");
+        assert!(SourceList::parse(&source("lean = \"centre\"\nstances = { crypto = \"critic\" }")).is_ok());
     }
 
     #[test]

@@ -13,6 +13,7 @@
   --slot-many: #2c5f7c;
   --focus: #2c5f7c;
 
+  --side-width: 184px;
   --bar-width: 256px;
   --slot-width: 16px;
   --slot-gap: 3px;
@@ -50,13 +51,28 @@ body {
   background: var(--paper);
 }
 
+.app {
+  display: grid;
+  grid-template-columns: var(--side-width) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
 main {
   max-width: 1000px;
-  margin: 0 auto;
   padding: 0 28px 40px;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 h1,
+h2,
 h3,
 p,
 ul,
@@ -90,6 +106,10 @@ header {
   border-bottom: 1px solid var(--rule);
 }
 
+header.plain {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
 h1 {
   font-size: 26px;
   font-weight: 500;
@@ -101,7 +121,7 @@ h1 {
   margin-top: 4px;
 }
 
-.update {
+.quiet {
   font: inherit;
   font-size: 12.5px;
   color: var(--ink);
@@ -112,13 +132,86 @@ h1 {
   cursor: pointer;
 }
 
-.update:hover:not(:disabled) {
+.quiet:hover:not(:disabled) {
   background: var(--paper-raised);
 }
 
-.update:disabled {
+.quiet:disabled {
   color: var(--muted);
   cursor: default;
+}
+
+.quiet[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--slot-many);
+  border-color: var(--slot-many);
+}
+
+/* --- The sidebar: search, then the lists --------------------------------- */
+
+.side {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  padding: 26px 10px 20px;
+  background: var(--paper-raised);
+  border-right: 1px solid var(--rule);
+}
+
+.search {
+  width: 100%;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--slot-silent);
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+
+.search::placeholder {
+  color: var(--muted);
+}
+
+.side ul {
+  padding: 10px 0;
+}
+
+.side ul + ul {
+  border-top: 1px solid var(--rule);
+}
+
+.side button {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.side button:hover {
+  background: var(--rule);
+}
+
+.side button[aria-current="page"] {
+  font-weight: 600;
+  background: var(--paper);
+}
+
+.side .count {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
 }
 
 .codes,
@@ -195,8 +288,8 @@ h1 {
   text-underline-offset: 3px;
 }
 
-.row:focus-visible,
-.update:focus-visible,
+button:focus-visible,
+input:focus-visible,
 a:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
@@ -211,17 +304,58 @@ a:focus-visible {
 .headline {
   display: block;
   font-size: 16.5px;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.35;
   text-wrap: pretty;
 }
 
+.story {
+  position: relative;
+}
+
+.unread .headline {
+  font-weight: 600;
+}
+
+.unread::before {
+  content: "";
+  position: absolute;
+  left: -15px;
+  top: 21px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--slot-many);
+}
+
 .row .meta {
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
   margin-top: 3px;
 }
 
-/* --- A Story's Articles, by Bloc ----------------------------------------- */
+.blindspot {
+  font-weight: 600;
+  color: var(--slot-many);
+}
+
+.empty {
+  padding: 40px 0;
+  color: var(--muted);
+}
+
+.more {
+  margin-top: 16px;
+}
+
+/* --- An opened Story: what to do with it, then its Articles by Bloc ------ */
+
+.actions {
+  display: flex;
+  gap: 8px;
+  padding: 0 0 6px;
+}
 
 .articles {
   padding: 2px 0 18px;
@@ -255,9 +389,15 @@ a:focus-visible {
   font-weight: 500;
 }
 
-.state {
+.tag {
+  display: inline-block;
   margin-left: 8px;
   font-weight: 400;
+  color: var(--muted);
+}
+
+.silent-blocs p {
+  font-size: 14.5px;
   color: var(--muted);
 }
 
@@ -322,18 +462,112 @@ footer {
   height: 12px;
 }
 
-.failing,
-.problem {
+.aside {
   margin-top: 12px;
 }
 
+.inline {
+  padding: 0;
+  font: inherit;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
 .problem {
-  padding-top: 40px;
+  padding: 40px 28px;
   color: var(--ink);
 }
 
-@media (max-width: 760px) {
+/* --- The Sources screen --------------------------------------------------- */
+
+.sources .note {
+  max-width: 640px;
+  padding: 14px 0 4px;
+  font-size: 14.5px;
+  color: var(--muted);
+}
+
+.sources section {
+  padding-top: 22px;
+}
+
+.sources h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.sources table {
+  width: 100%;
+  margin-top: 4px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 14px;
+}
+
+.sources th,
+.sources td {
+  padding: 7px 14px 7px 0;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--rule);
+}
+
+.sources thead th {
+  padding-bottom: 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.sources thead th:nth-child(1) {
+  width: 27%;
+}
+
+.sources thead th:nth-child(2) {
+  width: 33%;
+}
+
+.sources thead th:nth-child(4) {
+  width: 118px;
+}
+
+.sources tbody th {
+  font-weight: 500;
+}
+
+.sources .number {
+  padding-right: 0;
+  text-align: right;
+}
+
+.funder,
+.error {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.error {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.perspective .tag {
+  display: block;
+  margin-left: 0;
+}
+
+@media (max-width: 960px) {
   :root {
+    --side-width: 156px;
     --bar-width: 196px;
     --slot-width: 12px;
     --slot-gap: 2px;

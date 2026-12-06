@@ -186,14 +186,15 @@ fn score(store: &Store, labels: &Path) -> Result<()> {
 
     {
 
-        println!("   join nearest merge stories  shared   whole  mixed  strays");
-        let joins: &[f32] = &[0.68, 0.72, 0.76, 0.80];
-        let merges: &[f32] = &[2.0, 0.87, 0.85, 0.83];
+        println!("   join nearest merge within stories  shared   whole  mixed  strays  largest");
+        let joins: &[f32] = &[0.70, 0.72, 0.74];
+        let merges: &[f32] = &[2.0, 0.78, 0.74, 0.70];
         for &join_at in joins {
-            for nearest_offset in [0.0f32, 0.04] {
+            for within in [0.75f32, 0.80, 0.85] {
+            for nearest_offset in [0.04f32] {
               for &merge_at in merges {
                 let nearest_at = if nearest_offset < 0.0 { -1.0 } else { join_at + nearest_offset };
-                let rules = Rules { join_at, nearest_at, merge_at, ..Rules::default() };
+                let rules = Rules { join_at, nearest_at, merge_at, within, ..Rules::default() };
                 let mut grouper = Grouper::new(rules, Vec::new());
                 let mut story_of = Vec::with_capacity(articles.len());
                 let mut next = 0i64;
@@ -233,12 +234,14 @@ fn score(store: &Store, labels: &Path) -> Result<()> {
                     .map(|counts| counts.get(&None).copied().unwrap_or(0))
                     .sum();
                 println!(
-                    "   {join_at:.2}  {:>6}  {merge_at:.2} {:>7}  {shared:>6}   {:.3}  {mixed:>5}  {strays:>6}",
+                    "   {join_at:.2}  {:>6}  {merge_at:.2}  {within:.2} {:>7}  {shared:>6}   {:.3}  {mixed:>5}  {strays:>6}  {:>7}",
                     if nearest_at < 0.0 { "-".to_string() } else { format!("{nearest_at:.2}") },
                     sizes.len(),
                     whole / present as f32,
+                    sizes.values().max().copied().unwrap_or(0),
                 );
               }
+            }
             }
         }
     }
